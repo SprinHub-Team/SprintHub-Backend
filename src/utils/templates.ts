@@ -1,3 +1,5 @@
+import AppError from '../errors/AppError';
+
 export const BOARD_TEMPLATES = [
   {
     id: 'kanban',
@@ -36,8 +38,19 @@ export const BOARD_TEMPLATES = [
 
 export const DEFAULT_BOARD_COLUMNS = ['Por hacer', 'En proceso', 'Hecho'];
 
+export function getTemplateColumns(templateId?: string) {
+  if (!templateId) return DEFAULT_BOARD_COLUMNS.map((title, index) => ({ title, order: index + 1 }));
+  const template = BOARD_TEMPLATES.find(candidate => candidate.id === templateId);
+  if (!template) throw new AppError('Plantilla no encontrada', 404);
+  return [...template.columns].sort((a, b) => a.order - b.order);
+}
+
 function normalizeColumnName(name: string) {
   return name.trim().toLowerCase().replace('revisi�n', 'revisión');
+}
+
+export function isFinalColumn(name: string) {
+  return /^(finalizad[oa]s?|hech[oa]s?|completad[oa]s?|list[oa]s?|resuelt[oa]s?|done)$/.test(normalizeColumnName(name));
 }
 
 export function orderBoardColumns<T extends { name: string; templateOrder?: number | null }>(columns: T[]): T[] {

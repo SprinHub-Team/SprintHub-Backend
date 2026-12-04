@@ -11,16 +11,15 @@ export class BoardMapper {
       title: board.title,
       description: board.description || '',
       groupId: board.groupId.toString(),
+      startDate: board.startDate?.toISOString() ?? null,
+      endDate: board.endDate?.toISOString() ?? null,
     };
   }
 
 
   public static toDetailsResponse(board: BoardWhitDetails): BoardDetailsResponse {
     return {
-    id: board._id.toString(),
-    title: board.title,
-    description: board.description || '',
-    groupId: board.groupId.toString(),
+    ...BoardMapper.toResponse(board),
     columns: orderBoardColumns(board.columns ?? []).map(column => ColumnMapper.toDetailsResponse(column))
     };
   }

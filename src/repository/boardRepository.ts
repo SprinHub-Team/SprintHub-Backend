@@ -1,4 +1,6 @@
-import mongoose, { Types } from 'mongoose';
+import mongoose, { Types, type ClientSession } from 'mongoose';
+import { ColumnModel } from '../models/Column';
+import { getTemplateColumns } from '../utils/templates';
 import { BoardModel, IBoard } from '../models/Board';
 import DatabaseError from '../errors/DatabaseError';
 import { BoardWhitDetails } from '../dtos/response/boardResponseDto';
@@ -83,6 +85,7 @@ export class BoardRepository {
                         columnId: 1,
                         title: 1,
                         description: 1,
+                        startDate: 1,
                         dueDate: 1,
             status: 1, completedAt: 1, subtasks: 1,
                         priority: 1,
@@ -125,6 +128,8 @@ export class BoardRepository {
             title: 1,
             description: 1,
             groupId: 1,
+            startDate: 1,
+            endDate: 1,
             createdAt: 1,
             updatedAt: 1,
             columns: 1
@@ -141,16 +146,15 @@ export class BoardRepository {
 
   }
 
-  async create(data: CreateBoardDatabase): Promise<BoardWhitDetails> {
-    
-    const newBoard = await BoardModel.create(data);
-    const boardPopulate = await this.findById(newBoard._id.toString());
-    if(!boardPopulate){
-      throw new DatabaseError('Error al crear el tablero.');
-    }
-
-    return boardPopulate;
-
+  async createWithTemplate(data: CreateBoardDatabase, templateId: string | undefined, session: ClientSession) {
+    const columns = getTemplateColumns(templateId);
+    const board = await new BoardModel(data).save({ session });
+    const createdColumns = await ColumnModel.insertMany(columns.map(column => ({
+      name: column.title,
+      boardId: board._id,
+      templateOrder: column.order,
+    })), { session });
+    return { ...board.toObject(), columns: createdColumns.map(column => ({ ...column.toObject(), cards: [] })) };
   }
 
   async update(idActualizar: string, data: UpdateBoardDatabase): Promise<BoardWhitDetails | null> {

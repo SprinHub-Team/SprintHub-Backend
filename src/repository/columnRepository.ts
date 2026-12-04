@@ -1,4 +1,4 @@
-import mongoose, { Types } from 'mongoose';
+import mongoose, { Types, type ClientSession } from 'mongoose';
 import { IBoard } from '../models/Board';
 import { ColumnModel, IColumn } from '../models/Column';
 import { ColumnWithDetails } from '../dtos/response/columnResponseDto';
@@ -86,6 +86,7 @@ export class ColumnRepository {
                   columnId: 1,
                   title: 1,
                   description: 1,
+                  startDate: 1,
                   dueDate: 1,
                     status: 1, completedAt: 1, subtasks: 1,
                   priority: 1,
@@ -227,12 +228,12 @@ export class ColumnRepository {
   }
 
 
-  async getColumnContext(id: string): Promise<{ groupId: string; boardId: string; } | null> {
+  async getColumnContext(id: string, session?: ClientSession): Promise<{ groupId: string; boardId: string; name: string; startDate?: Date | null; endDate?: Date | null } | null> {
     
-    const resultado = await ColumnModel.findById(id)
+    const resultado = await ColumnModel.findById(id).session(session ?? null)
     .populate<ColumnWithGroup>({
       path: 'boardId',
-      select: 'groupId _id'
+      select: 'groupId _id startDate endDate'
     }).lean().exec();
 
     if (!resultado?.boardId) {
@@ -242,7 +243,7 @@ export class ColumnRepository {
     const groupId = resultado?.boardId?.groupId.toString();
     const boardId = resultado?.boardId?._id.toString();
 
-    return {groupId, boardId};
+    return { groupId, boardId, name: resultado.name, startDate: resultado.boardId.startDate, endDate: resultado.boardId.endDate };
   } 
 
 }

@@ -4,6 +4,8 @@ const BoardSchema = new Schema(
   {
     title: { type: String, required: true },
     description: { type: String },
+    startDate: { type: Date },
+    endDate: { type: Date },
     groupId: { type: Schema.Types.ObjectId, ref: 'Group', required: true },
   },
   { timestamps: true,

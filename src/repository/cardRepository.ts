@@ -2,8 +2,9 @@ import { UploadFileResultDto } from '../utils/FileDto';
 import { IBoard } from '../models/Board';
 import {CardModel, ICard} from '../models/Card';
 import { IColumn } from '../models/Column';
-import { Types } from 'mongoose';
+import { Types, type ClientSession } from 'mongoose';
 import { CardWithDetails } from '../dtos/response/cardResponseDto';
+import { subtaskChange } from './subtaskChange';
 import mongoose from 'mongoose';
 import DatabaseError from '../errors/DatabaseError';
 import { CreateCardDatabase, RemoveCardFileInput, UpdateCardDatabase } from '../dtos/input/cardInputDto';
@@ -14,18 +15,13 @@ type CardWithGroup = {
 };
 
 export class CardRepository{
-  async changeSubtask(cardId: string, change: NonNullable<import('../dtos/input/cardInputDto').UpdateCardInput['subtask']>) {
-    if (change.action === 'add') {
-      await CardModel.updateOne({ _id: cardId, 'subtasks.id': { $ne: change.id } }, { $push: { subtasks: { id: change.id, title: change.title, completed: false } } }, { runValidators: true });
-    } else if (change.action === 'toggle') {
-      await CardModel.updateOne({ _id: cardId, 'subtasks.id': change.id }, { $set: { 'subtasks.$.completed': change.completed } });
-    } else {
-      await CardModel.updateOne({ _id: cardId }, { $pull: { subtasks: { id: change.id } } });
-    }
+  async changeSubtask(cardId: string, change: NonNullable<import('../dtos/input/cardInputDto').UpdateCardInput['subtask']>, session?: ClientSession) {
+    const { filter, update } = subtaskChange(cardId, change);
+    await CardModel.updateOne(filter, update, { runValidators: true, session });
   }
 
 
-  async findById(id: string):Promise<CardWithDetails | null>{
+  async findById(id: string, session?: ClientSession):Promise<CardWithDetails | null>{
 
     try{
 
@@ -87,8 +83,10 @@ export class CardRepository{
           $project: {
             _id: 1,
             columnId: 1,
+            sourceBacklogId: 1,
             title: 1,
             description: 1,
+            startDate: 1,
             dueDate: 1,
             status: 1, completedAt: 1, subtasks: 1,
             priority: 1,
@@ -105,10 +103,11 @@ export class CardRepository{
           }
         }
 
-      ]);
+      ]).session(session ?? null);
 
       return card || null;
     }catch(error: unknown){
+      if (session) throw error;
       throw new DatabaseError('Error en la busqueda de la tarjeta');
     }
 
@@ -129,17 +128,18 @@ export class CardRepository{
 
   }
 
-  async update(idActualizar: string, data: UpdateCardDatabase ):Promise<CardWithDetails | null>{
+  async update(idActualizar: string, data: UpdateCardDatabase, session?: ClientSession):Promise<CardWithDetails | null>{
 
       const updateCard = await CardModel.findByIdAndUpdate(idActualizar,data,{
           returnDocument: 'after',
-          runValidators: true
+          runValidators: true,
+          session,
       }).exec();
       if(!updateCard){
         throw new DatabaseError('Error al actualizar la tarjeta.');
       }
 
-      return this.findById(updateCard._id.toString());
+      return this.findById(updateCard._id.toString(), session);
 
   }
 
@@ -150,33 +150,33 @@ export class CardRepository{
       
   }
 
-  async addFile(cardId: string, file: UploadFileResultDto): Promise<CardWithDetails | null> {
+  async addFile(cardId: string, file: UploadFileResultDto, session?: ClientSession): Promise<CardWithDetails | null> {
 
     const updateCard =  await CardModel.findByIdAndUpdate(
         cardId,
         { $push: { files: file } },
-        { new: true }
+        { returnDocument: 'after', session }
     ).lean().exec();
     if(!updateCard){
         throw new DatabaseError('Error al actualizar la tarjeta.');
       }
 
-    return this.findById(updateCard._id.toString());
+    return this.findById(updateCard._id.toString(), session);
       
   }
 
-  async removeFile(data: RemoveCardFileInput): Promise<CardWithDetails | null> { 
+  async removeFile(data: RemoveCardFileInput, session?: ClientSession): Promise<CardWithDetails | null> {
 
-    const updateCard =  await CardModel.findByIdAndUpdate( 
-        data.cardId, 
+    const updateCard =  await CardModel.findOneAndUpdate(
+        { _id: data.cardId, 'files.path': data.filePath },
         { $pull: { files: { path: data.filePath } } }, 
-        { new: true } 
+        { returnDocument: 'after', session }
     ).lean().exec();
     if(!updateCard){
         throw new DatabaseError('Error al actualizar la tarjeta.');
       }
 
-    return this.findById(updateCard._id.toString());
+    return this.findById(updateCard._id.toString(), session);
 
   }
 
@@ -248,7 +248,7 @@ export class CardRepository{
 
     const card = await CardModel.findById(cardId).select('files -_id').lean().exec();
 
-    if (!card || card.files.length === 0) {
+    if (!card?.files?.length) {
         return [];
     }
 

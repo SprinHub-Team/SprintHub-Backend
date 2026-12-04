@@ -1,3 +1,6 @@
+import { z } from 'zod';
+import AppError from '../errors/AppError';
+import { uploadFileInputRequestSchema } from '../utils/FileDto';
 import { mongoIdSchema } from '../utils/idValidator';
 import { Request, Response, NextFunction } from 'express';
 import { CardPBService } from '../service/cardPbService';
@@ -32,6 +35,23 @@ export class CardPBController {
     try { res.json(await this.cardPBService.update(deleteCardPbInputSchema.parse(req.params.id), updateCardPbInputSchema.parse(req.body), req.user.userId)); }
     catch (error) { next(error); }
   }
+  async addFile(req: Request, res: Response, next: NextFunction) {
+    try {
+      const id = mongoIdSchema.parse(req.params.id);
+      if (!req.file) throw new AppError('No se subió ningún archivo', 400);
+      const data = await uploadFileInputRequestSchema.parseAsync({ fileName: req.file.originalname, buffer: req.file.buffer });
+      res.status(201).json(await this.cardPBService.addFile(id, data, req.user.userId));
+    } catch (error) { next(error); }
+  }
+
+  async removeFile(req: Request, res: Response, next: NextFunction) {
+    try {
+      const id = mongoIdSchema.parse(req.params.id);
+      const { filePath } = z.object({ filePath: z.string().min(1) }).parse(req.body);
+      res.json(await this.cardPBService.removeFile(id, filePath, req.user.userId));
+    } catch (error) { next(error); }
+  }
+
   async create(req: Request, res: Response, next: NextFunction) {
     try {
       const userId = req.user.userId;

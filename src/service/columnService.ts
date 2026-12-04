@@ -106,7 +106,7 @@ export class ColumnService{
 
         if(cardsFilesPath.length > 0){
 
-        this.supabaseStorageService.deleteMany(cardsFilesPath);
+        await this.supabaseStorageService.deleteUnreferencedCardFiles(cardsFilesPath);
         
         }
 

@@ -6,13 +6,17 @@ import { GroupMapper } from '../mappers/groupMapper';
 import { AddGroupMemberInput, CreateGroupInput, RemoveGroupMemberInput, UpdateGroupInput, UpdateGroupMemberRoleInput } from '../dtos/input/groupInputDto';
 import CloudinaryStorageService from './storage/cloudinaryStorageService';
 import { BoardRepository } from '../repository/boardRepository';
+import type { CardPBRepository } from '../repository/cardPBRepository';
+import type SupabaseStorageService from './storage/supabaseStorageService';
 
 export class GroupService {
   constructor(
     private readonly groupRepository: GroupRepository,
     private readonly userRepository: UserRepository,
     private readonly boardRepository: BoardRepository,
-    private readonly cloudinaryService: CloudinaryStorageService
+    private readonly cloudinaryService: CloudinaryStorageService,
+    private readonly cardPBRepository: CardPBRepository,
+    private readonly supabaseStorageService: SupabaseStorageService
   ) {}
 
     async getGroupsForUser(userId: string): Promise<GroupDetailsResponse[]> {
@@ -55,7 +59,12 @@ export class GroupService {
 
     try{
       
-      const group = await this.groupRepository.create({name: data.name, description: data.description, ...(profilePicture && {profilePicture}) }, userId);
+      const group = await this.groupRepository.create({
+        name: data.name,
+        description: data.description,
+        projectType: data.projectType,
+        ...(profilePicture && { profilePicture }),
+      }, userId);
       return GroupMapper.toResponse(group);
 
     }catch(error: unknown){
@@ -130,7 +139,10 @@ export class GroupService {
     const currentGroup = await this.groupRepository.findById(groupId);
     const currentPhotoPath = currentGroup?.profilePicture?.path;
 
-    const cardsFilePaths = await this.boardRepository.getCardFilesPathByGroupId(groupId);
+    const [boardFiles, backlogFiles] = await Promise.all([
+      this.boardRepository.getCardFilesPathByGroupId(groupId),
+      this.cardPBRepository.getFilePathsByGroupId(groupId),
+    ]);
 
     const isDeleted = await this.groupRepository.delete(groupId);
 
@@ -138,8 +150,7 @@ export class GroupService {
       throw new AppError('No se ha podido eliminar el grupo', 400);
     }
 
-    if(cardsFilePaths.length > 1)
-    await this.cloudinaryService.deleteMany(cardsFilePaths);
+    await this.supabaseStorageService.deleteUnreferencedCardFiles([...boardFiles, ...backlogFiles]);
 
     if(currentPhotoPath){
       await this.cloudinaryService.delete(currentPhotoPath);

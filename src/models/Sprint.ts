@@ -11,7 +11,8 @@ const SprintSchema = new Schema(
         enum: ['planificado', 'activo', 'completado'],
         default: 'planificado'
     },
-    groupId: { type: Schema.Types.ObjectId, ref: 'Group', required: true }
+    groupId: { type: Schema.Types.ObjectId, ref: 'Group', required: true },
+    boardId: { type: Schema.Types.ObjectId, ref: 'Board' },
   },
   {
     timestamps: true,

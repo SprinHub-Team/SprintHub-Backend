@@ -10,13 +10,11 @@ export type BoardResponse = {
   title: string;
   description: string;
   groupId: string;
+  startDate: string | null;
+  endDate: string | null;
 };
 
-export interface BoardDetailsResponse {
-  id: string;
-  title: string;
-  description: string;
-  groupId: string;
+export interface BoardDetailsResponse extends BoardResponse {
   columns: ColumnDetailsResponse[]
 }
 

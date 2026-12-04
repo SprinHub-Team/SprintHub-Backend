@@ -19,6 +19,8 @@ export type GroupStatisticsResponse = {
   generatedAt: string;
 };
 
+export type BoardStatisticsResponse = GroupStatisticsResponse & { completed: CompletedActivityResponse[] };
+
 export type CompletedCard = Omit<ICard, 'assignedTo' | 'dueDate' | 'createdAt'> & {
   assignedTo?: Types.ObjectId | string | null;
   dueDate?: Date | string | null;
@@ -35,4 +37,5 @@ export type CompletedActivityResponse = {
   priority: 'alta' | 'media' | 'baja';
   files: { fileName: string; url: string; path: string }[];
   createdAt: string | null;
+  completedAt: string | null;
 };

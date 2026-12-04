@@ -1,6 +1,7 @@
 import { ReportRepository } from '../repository/reportRepository';
 import { GroupRepository } from '../repository/groupRepository';
 import {
+  BoardStatisticsResponse,
   GroupPerformanceResponse,
   GroupStatisticsResponse,
   UserPerformanceResponse,
@@ -40,8 +41,29 @@ export class ReportService {
       this.groupRepository.findById(groupId),
       this.reportRepository.getGroupBreakdown(groupId),
     ]);
-    if (!group) throw new AppError('Grupo no encontrado', 404);
+    return this.toStatistics(group, breakdown);
+  }
 
+  async getBoardStatistics(boardId: string, userId: string): Promise<BoardStatisticsResponse> {
+    const board = await this.reportRepository.getBoardScope(boardId);
+    if (!board) throw new AppError('Tablero no encontrado', 404);
+    const groupId = board.groupId.toString();
+    await this.authorizeGroupReport(groupId, userId);
+    const [group, breakdown] = await Promise.all([
+      this.groupRepository.findById(groupId),
+      this.reportRepository.getBoardBreakdown(boardId, board.endDate),
+    ]);
+    return {
+      ...this.toStatistics(group, breakdown),
+      completed: ReportMapper.toCompletedActivitiesResponse(breakdown.completed),
+    };
+  }
+
+  private toStatistics(
+    group: Awaited<ReturnType<GroupRepository['findById']>>,
+    breakdown: Awaited<ReturnType<ReportRepository['getGroupBreakdown']>>,
+  ): GroupStatisticsResponse {
+    if (!group) throw new AppError('Grupo no encontrado', 404);
     const users = group.members.filter(member => member.user).map(({ user }) => {
       const id = user._id.toString();
       return {

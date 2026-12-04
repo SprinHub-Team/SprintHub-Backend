@@ -1,4 +1,5 @@
 import { Request, Response, NextFunction } from 'express';
+import { mongoIdSchema } from '../utils/idValidator';
 import { ReportService } from '../service/reportService';
 import {
   getGroupPerformanceInputSchema,
@@ -9,6 +10,16 @@ import {
 export class ReportController {
 
   constructor(private reportService: ReportService) {}
+
+  async getBoardStatistics(req: Request, res: Response, next: NextFunction) {
+    try {
+      const boardId = mongoIdSchema.parse(req.params.boardId);
+      const data = await this.reportService.getBoardStatistics(boardId, req.user.userId);
+      return res.json({ data });
+    } catch (error) {
+      next(error);
+    }
+  }
 
   async getGroupStatistics(req: Request, res: Response, next: NextFunction) {
     try {

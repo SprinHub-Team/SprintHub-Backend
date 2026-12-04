@@ -3,10 +3,13 @@ import { BoardModel } from './Board';
 import { CardPBModel } from './CardPB';
 import { SprintModel } from './Sprint';
 
+export const GROUP_PROJECT_TYPES = ['software', 'general'] as const;
+
 const GroupSchema = new Schema(
   {
     name: { type: String, required: true },
     description: { type: String },
+    projectType: { type: String, enum: GROUP_PROJECT_TYPES, default: 'software', required: true },
     profilePicture: {
       path:{ type: String },
       fileName: { type: String },

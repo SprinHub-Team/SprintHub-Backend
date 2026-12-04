@@ -35,7 +35,7 @@ export class GroupRepository {
   }
 
   async create(
-  data: Pick<IGroup, 'name' | 'description' | 'profilePicture'>,
+  data: Pick<IGroup, 'name' | 'description' | 'profilePicture' | 'projectType'>,
   creatorId: string,
 ): Promise<IGroup> {
   const group = await GroupModel.create({
@@ -120,10 +120,16 @@ export class GroupRepository {
     return exists !== null;
   }
 
-  async isMemberAndRoleValid(groupId: string, userId: string, roles: string[]): Promise<boolean> {
+  async isMemberAndRoleValid(
+    groupId: string,
+    userId: string,
+    roles: string[],
+    options?: { softwareOnly: boolean },
+  ): Promise<boolean> {
    
     const resultado = await GroupModel.exists({
       _id: groupId,
+      ...(options?.softwareOnly ? { $or: [{ projectType: 'software' }, { projectType: { $exists: false } }] } : {}),
       members: { $elemMatch: { user: userId, role: { $in: roles } } },
     });
 

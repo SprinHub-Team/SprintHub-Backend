@@ -8,24 +8,26 @@ export const  createCardInputSchema = z.object({
   description: z.string().optional().default(''),
   columnId: mongoIdSchema,
   assignedTo: mongoIdSchema.nullable().optional(),
-  dueDate: z.coerce.date().nullable().optional(),
   priority: z.enum(['alta', 'media', 'baja']).optional().default('media'),
 });
 export type CreateCardInput = z.infer<typeof createCardInputSchema>;
 
+export const subtaskChangeSchema = z.discriminatedUnion('action', [
+  z.object({ action: z.literal('add'), id: z.string().uuid(), title: z.string().trim().min(1).max(200) }),
+  z.object({ action: z.literal('toggle'), id: z.string().uuid(), completed: z.boolean() }),
+  z.object({ action: z.literal('delete'), id: z.string().uuid() }),
+]);
+
+export type SubtaskChange = z.infer<typeof subtaskChangeSchema>;
+
 export const updateCardInputSchema = z.object({
   cardId: mongoIdSchema,
   status: z.enum(['pendiente', 'en_progreso', 'completada']).optional(),
-  subtask: z.discriminatedUnion('action', [
-    z.object({ action: z.literal('add'), id: z.string().uuid(), title: z.string().trim().min(1).max(200) }),
-    z.object({ action: z.literal('toggle'), id: z.string().uuid(), completed: z.boolean() }),
-    z.object({ action: z.literal('delete'), id: z.string().uuid() }),
-  ]).optional(),
+  subtask: subtaskChangeSchema.optional(),
   title: z.string().min(2).optional(),
   description: z.string().optional(),
   columnId: mongoIdSchema,
   assignedTo: mongoIdSchema.nullable().optional(),
-  dueDate: z.coerce.date().nullable().optional(),
   priority: z.enum(['alta', 'media', 'baja']).optional(),
 });
 
@@ -50,6 +52,7 @@ export type RemoveCardFileInput = z.infer<typeof removeCardFileInputSchema>;
 export type CreateCardDatabase = Pick<ICard,
 'title' |
 'description' |
+'startDate' |
 'dueDate' |
 'priority'> &
 {

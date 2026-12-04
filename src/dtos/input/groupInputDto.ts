@@ -1,10 +1,12 @@
 import { z } from 'zod';
+import { GROUP_PROJECT_TYPES } from '../../models/Group';
 import { mongoIdSchema } from '../../utils/idValidator';
 import { uploadFileInputRequestSchema } from '../../utils/FileDto';
 
 export const createGroupInputSchema = z.object({
   name: z.string().min(2, { error: 'El nombre debe tener al menos 2 caracteres' }).max(100),
   description: z.string().optional().default(''),
+  projectType: z.enum(GROUP_PROJECT_TYPES, { error: 'Selecciona el tipo de grupo' }),
   filePicture: uploadFileInputRequestSchema.optional()
 });
 export type CreateGroupInput = z.infer<typeof createGroupInputSchema>;
