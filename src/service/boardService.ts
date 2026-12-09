@@ -8,7 +8,6 @@ import { BoardRepository} from '../repository/boardRepository';
 import { GroupRepository } from '../repository/groupRepository';
 import ValidationError from '../errors/ValidationError';
 import { BOARD_TEMPLATES } from '../utils/templates';
-
 import { BoardMapper } from '../mappers/boardMapper';
 import AppError from '../errors/AppError';
 
@@ -85,11 +84,6 @@ export class BoardService{
             this.boardRepository.createWithTemplate(boardData, templateId, session)
         );
         return BoardMapper.toDetailsResponse(board);
-        const { templateId, ...boardData } = data;
-        const board = await mongoose.connection.transaction(session =>
-            this.boardRepository.createWithTemplate(boardData, templateId, session)
-        );
-        return BoardMapper.toDetailsResponse(board);
 
     }
 
@@ -150,7 +144,6 @@ export class BoardService{
         }
 
         if(cardsfilePaths.length > 0){
-        await this.supabaseStorageService.deleteUnreferencedCardFiles(cardsfilePaths);
         await this.supabaseStorageService.deleteUnreferencedCardFiles(cardsfilePaths);
         }
 

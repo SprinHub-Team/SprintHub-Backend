@@ -40,19 +40,6 @@ function boardCardDates(board: BoardDates, sprint: ISprint | null) {
   return { startDate, dueDate };
 }
 
-type BoardDates = { startDate?: Date | null; endDate?: Date | null };
-
-function boardCardDates(board: BoardDates, sprint: ISprint | null) {
-  const startDate = sprint && board.startDate && board.startDate > sprint.startDate ? board.startDate
-    : sprint?.startDate ?? board.startDate;
-  const dueDate = sprint && board.endDate && board.endDate < sprint.endDate ? board.endDate
-    : sprint?.endDate ?? board.endDate;
-  if (startDate && dueDate && startDate >= dueDate) {
-    throw new AppError('Las fechas del tablero y del sprint no coinciden en ningún período', 409);
-  }
-  return { startDate, dueDate };
-}
-
 export class SprintService {
   constructor(
     private sprintRepository: SprintRepository,
@@ -60,7 +47,6 @@ export class SprintService {
     private cardRepository: CardRepository,
     private readonly groupRepository: GroupRepository,
     private readonly columnRepository: ColumnRepository,
-    private readonly boardRepository: BoardRepository,
     private readonly boardRepository: BoardRepository,
   ) {}
 
@@ -72,7 +58,6 @@ export class SprintService {
       data.groupId,
       userId,
       ["admin", "collaborator"],
-      { softwareOnly: true },
       { softwareOnly: true },
     );
     if (!hasPermission) {
@@ -97,7 +82,6 @@ export class SprintService {
     if (
       !(await this.groupRepository.isMemberAndRoleValid(groupId, userId, [
         "admin",
-      ], { softwareOnly: true }))
       ], { softwareOnly: true }))
     ) {
       throw new AppError(
@@ -128,7 +112,6 @@ export class SprintService {
       userId,
       ["admin", "collaborator"],
       { softwareOnly: true },
-      { softwareOnly: true },
     );
     if (!hasPermission) {
       throw new AppError(
@@ -151,7 +134,6 @@ export class SprintService {
       cardPb.groupId.toString(),
       userId,
       ["admin", "collaborator"],
-      { softwareOnly: true },
       { softwareOnly: true },
     );
     if (!hasPermission) {
@@ -209,7 +191,6 @@ export class SprintService {
       userId,
       ["admin", "collaborator"],
       { softwareOnly: true },
-      { softwareOnly: true },
     );
     if (!hasPermission) {
       throw new AppError(
@@ -218,7 +199,6 @@ export class SprintService {
       );
     }
     const cards = await this.cardPBRepository.findBySprint(sprintId);
-    return cards.map((card) => CardPbMapper.toResponse(card, sprint));
     return cards.map((card) => CardPbMapper.toResponse(card, sprint));
   }
 
@@ -233,7 +213,6 @@ export class SprintService {
       cardPb.groupId.toString(),
       userId,
       ["admin", "collaborator"],
-      { softwareOnly: true },
       { softwareOnly: true },
     );
     if (!hasPermission) {

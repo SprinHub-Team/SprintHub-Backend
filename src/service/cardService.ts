@@ -11,7 +11,6 @@ import { CardRepository } from '../repository/cardRepository';
 import { UserRepository} from '../repository/userRepository';
 import ValidationError from '../errors/ValidationError';
 import { isFinalColumn } from '../utils/templates';
-import { isFinalColumn } from '../utils/templates';
 import { CardMapper } from '../mappers/cardMapper';
 
 
@@ -54,9 +53,6 @@ export class CardService{
             description: data.description,
             columnId: data.columnId,
             assignedTo: data.assignedTo,
-            priority: data.priority,
-            startDate: columnContext.startDate,
-            dueDate: columnContext.endDate,
             priority: data.priority,
             startDate: columnContext.startDate,
             dueDate: columnContext.endDate,
@@ -160,7 +156,6 @@ export class CardService{
 
         if(filesPath.length > 0){
 
-        await this.supabaseStorageService.deleteUnreferencedCardFiles(filesPath);
         await this.supabaseStorageService.deleteUnreferencedCardFiles(filesPath);
 
         }

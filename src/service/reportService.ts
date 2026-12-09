@@ -2,7 +2,6 @@ import { ReportRepository } from '../repository/reportRepository';
 import { GroupRepository } from '../repository/groupRepository';
 import {
   BoardStatisticsResponse,
-  BoardStatisticsResponse,
   GroupPerformanceResponse,
   GroupStatisticsResponse,
   WorkspaceStatisticsResponse,

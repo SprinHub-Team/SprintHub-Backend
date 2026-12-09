@@ -2,18 +2,15 @@ import { Types } from 'mongoose';
 import { BoardModel } from '../models/Board';
 import { ColumnModel } from '../models/Column';
 import { isFinalColumn } from '../utils/templates';
-import { isFinalColumn } from '../utils/templates';
 import { CardModel } from '../models/Card';
 import type { CompletedCard, GroupPerformanceResponse, UserPerformanceResponse } from '../dtos/response/reportResponseDto';
 import { boardSprintDeadlines } from '../service/sprintAccess';
 
 type ReportCard = Pick<CompletedCard, 'columnId' | 'assignedTo' | 'dueDate' | 'status'>;
-type ReportCard = Pick<CompletedCard, 'columnId' | 'assignedTo' | 'dueDate' | 'status'>;
 
 const emptyPerformance = (): GroupPerformanceResponse => ({ created: 0, completed: 0, overdue: 0, pending: 0 });
 
 function finalColumns(columns: { _id: Types.ObjectId; name: string }[]) {
-  return columns.filter(column => isFinalColumn(column.name)).map(column => column._id);
   return columns.filter(column => isFinalColumn(column.name)).map(column => column._id);
 }
 
@@ -28,16 +25,12 @@ function addCard(counts: GroupPerformanceResponse, completed: boolean, overdue: 
 }
 
 function summarizeCards(cards: ReportCard[], isCompleted: (card: ReportCard) => boolean, boardEnd?: Date | null) {
-function summarizeCards(cards: ReportCard[], isCompleted: (card: ReportCard) => boolean, boardEnd?: Date | null) {
   const now = new Date();
   const totals = emptyPerformance();
   const unassigned = emptyPerformance();
   const byUser = new Map<string, GroupPerformanceResponse>();
 
   for (const card of cards) {
-    const completed = isCompleted(card);
-    const dueDate = card.dueDate ? new Date(card.dueDate) : boardEnd;
-    const overdue = Boolean((dueDate && dueDate < now) || (boardEnd && boardEnd < now));
     const completed = isCompleted(card);
     const dueDate = card.dueDate ? new Date(card.dueDate) : boardEnd;
     const overdue = Boolean((dueDate && dueDate < now) || (boardEnd && boardEnd < now));
@@ -148,7 +141,6 @@ export class ReportRepository {
     }).select('columnId assignedTo dueDate').lean().exec();
     const columnIds = [...new Set(cards.map(card => card.columnId.toString()))];
     const columns = await ColumnModel.find({ _id: { $in: columnIds } }).select('_id name').lean().exec();
-    return { userId, ...summarizeCards(cards, completedByColumn(columns)).totals };
     return { userId, ...summarizeCards(cards, completedByColumn(columns)).totals };
   }
 

@@ -19,7 +19,6 @@ export type GroupStatisticsResponse = {
   generatedAt: string;
 };
 
-<<<<<<< HEAD
 export type WorkspaceStatisticsResponse = GroupStatisticsResponse & {
   overview: {
     boards: number;
@@ -31,8 +30,6 @@ export type WorkspaceStatisticsResponse = GroupStatisticsResponse & {
   };
 };
 
-=======
->>>>>>> 1209a72771acb3228d76e7bbd3a6b29e91dc51f0
 export type BoardStatisticsResponse = GroupStatisticsResponse & { completed: CompletedActivityResponse[] };
 
 export type CompletedCard = Omit<ICard, 'assignedTo' | 'dueDate' | 'createdAt'> & {

@@ -5,8 +5,6 @@ import { SprintModel } from './Sprint';
 
 export const GROUP_PROJECT_TYPES = ['software', 'general'] as const;
 
-export const GROUP_PROJECT_TYPES = ['software', 'general'] as const;
-
 const GroupSchema = new Schema(
   {
     name: { type: String, required: true },
