@@ -17,6 +17,8 @@ export const envSchema = z.object({
   smtpSecure: z.enum(['true', 'false']).transform(value => value === 'true').optional(),
   smtpUser: z.string().trim().optional(),
   smtpPassword: z.string().optional(),
+  smtpFromEmail: z.email().optional(),
+  smtpFromName: z.string().optional(),
   resendApiKey: z.string().optional(),
   otpFromEmail: z.string().optional(),
   cloudinaryApiSecret: z.string().min(1, { error: 'CLOUDINARY_API_SECRET es requerida' }),

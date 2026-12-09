@@ -24,6 +24,8 @@ try {
     smtpSecure: process.env.SMTP_SECURE || undefined,
     smtpUser: process.env.SMTP_USER,
     smtpPassword: process.env.SMTP_PASSWORD,
+    smtpFromEmail: process.env.SMTP_FROM_EMAIL?.trim() || undefined,
+    smtpFromName: process.env.SMTP_FROM_NAME?.trim() || undefined,
     resendApiKey: process.env.RESEND_API_KEY,
     otpFromEmail: process.env.OTP_FROM_EMAIL,
     cloudinaryApiSecret: process.env.CLOUDINARY_API_SECRET,

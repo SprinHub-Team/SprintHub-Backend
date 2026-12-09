@@ -28,9 +28,14 @@ export function createOtpSmtpTransport() {
 export class PasswordEmailService {
   private readonly provider = env.otpEmailProvider ?? (env.smtpHost ? 'smtp' : 'resend');
   private readonly smtp = this.provider === 'smtp' ? createOtpSmtpTransport() : null;
+  private readonly smtpFrom = env.smtpFromEmail
+    ? { name: env.smtpFromName ?? 'SprintHub', address: env.smtpFromEmail }
+    : env.otpFromEmail || (env.smtpUser && env.smtpHost?.toLowerCase() !== 'smtp-relay.brevo.com'
+      ? { name: env.smtpFromName ?? 'SprintHub', address: env.smtpUser }
+      : undefined);
 
   assertConfigured() {
-    const configured = this.provider === 'smtp' ? this.smtp !== null : env.resendApiKey && env.otpFromEmail;
+    const configured = this.provider === 'smtp' ? this.smtp && this.smtpFrom : env.resendApiKey && env.otpFromEmail;
     if (!configured) throw new AppError('El envío de códigos por correo aún no está configurado.', 503);
   }
 
@@ -73,7 +78,7 @@ export class PasswordEmailService {
     try {
       if (this.smtp) {
         await this.smtp.sendMail({
-          from: env.otpFromEmail || { name: 'SprintHub', address: env.smtpUser! },
+          from: this.smtpFrom,
           to: email,
           subject,
           text,
