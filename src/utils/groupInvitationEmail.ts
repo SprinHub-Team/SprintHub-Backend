@@ -1,6 +1,14 @@
 import env from '../config/env';
-import AppError from '../errors/AppError';
 import type { GroupInvitation } from '../models/Group';
+
+const publicFrontendUrl = 'https://sprinthubs.netlify.app/';
+
+function invitationFrontendUrl() {
+  const site = new URL(env.frontendUrl ?? publicFrontendUrl);
+  const isLocal = /^(localhost\.?|127\..+|0\.0\.0\.0|\[::1\])$/.test(site.hostname) ||
+    site.hostname.endsWith('.localhost');
+  return isLocal ? new URL(publicFrontendUrl) : site;
+}
 
 function escapeHtml(value: string) {
   return value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
@@ -8,11 +16,7 @@ function escapeHtml(value: string) {
 }
 
 export function groupInvitationEmail(groupId: string, groupName: string, invitation: GroupInvitation, token: string) {
-  const frontendUrl = env.frontendUrl ?? env.corsOrigin;
-  if (!URL.canParse(frontendUrl) || !/^https?:\/\//i.test(frontendUrl)) {
-    throw new AppError('La URL pública de SprintHub no está configurada para enviar invitaciones.', 503);
-  }
-  const site = new URL(frontendUrl);
+  const site = invitationFrontendUrl();
 
   const id = invitation._id.toString();
   const link = (action: 'accept' | 'decline') => {
