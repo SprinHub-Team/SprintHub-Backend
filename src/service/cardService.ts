@@ -1,7 +1,4 @@
-<<<<<<< HEAD
 import { assertBoardWritable, assertCardWritable } from './sprintAccess';
-=======
->>>>>>> 1209a72771acb3228d76e7bbd3a6b29e91dc51f0
 import mongoose from 'mongoose';
 import { CardPBModel } from '../models/CardPB';
 import { CardDetailsResponse } from '../dtos/response/cardResponseDto';
@@ -13,6 +10,7 @@ import { GroupRepository } from '../repository/groupRepository';
 import { CardRepository } from '../repository/cardRepository';
 import { UserRepository} from '../repository/userRepository';
 import ValidationError from '../errors/ValidationError';
+import { isFinalColumn } from '../utils/templates';
 import { isFinalColumn } from '../utils/templates';
 import { CardMapper } from '../mappers/cardMapper';
 
@@ -59,6 +57,9 @@ export class CardService{
             priority: data.priority,
             startDate: columnContext.startDate,
             dueDate: columnContext.endDate,
+            priority: data.priority,
+            startDate: columnContext.startDate,
+            dueDate: columnContext.endDate,
         }); 
 
         return {card: CardMapper.toDetailsResponse(card), boardId: columnContext.boardId}
@@ -97,10 +98,7 @@ export class CardService{
             throw new ValidationError('La columna destino debe pertenecer al mismo tablero');
         }
         const card = await mongoose.connection.transaction(async session => {
-<<<<<<< HEAD
             await assertCardWritable(cardContext.boardId, cardContext.sourceBacklogId, session);
-=======
->>>>>>> 1209a72771acb3228d76e7bbd3a6b29e91dc51f0
             const previous = await this.cardRepository.findById(data.cardId, session);
             if (!previous) throw new ValidationError('Tarjeta no encontrada');
             let status = data.status;
@@ -163,6 +161,7 @@ export class CardService{
         if(filesPath.length > 0){
 
         await this.supabaseStorageService.deleteUnreferencedCardFiles(filesPath);
+        await this.supabaseStorageService.deleteUnreferencedCardFiles(filesPath);
 
         }
 
@@ -187,17 +186,11 @@ export class CardService{
             throw new ValidationError('El usuario no tiene permiso para realizar esta acción');
         }
 
-<<<<<<< HEAD
         await assertCardWritable(cardContext.boardId, cardContext.sourceBacklogId);
         const file = await this.supabaseStorageService.upload({ ...fileData, path: 'CardsFiles' });
         try {
             const card = await mongoose.connection.transaction(async session => {
                 await assertCardWritable(cardContext.boardId, cardContext.sourceBacklogId, session);
-=======
-        const file = await this.supabaseStorageService.upload({ ...fileData, path: 'CardsFiles' });
-        try {
-            const card = await mongoose.connection.transaction(async session => {
->>>>>>> 1209a72771acb3228d76e7bbd3a6b29e91dc51f0
                 const updated = await this.cardRepository.addFile(cardId, file, session);
                 if (!updated) throw new ValidationError('No se pudo adjuntar el archivo');
                 if (updated.sourceBacklogId) {
@@ -230,10 +223,7 @@ export class CardService{
         }
         
         const card = await mongoose.connection.transaction(async session => {
-<<<<<<< HEAD
             await assertCardWritable(cardContext.boardId, cardContext.sourceBacklogId, session);
-=======
->>>>>>> 1209a72771acb3228d76e7bbd3a6b29e91dc51f0
             const updated = await this.cardRepository.removeFile(data, session);
             if (!updated) throw new ValidationError('No se pudo retirar el archivo');
             if (updated.sourceBacklogId) {

@@ -2,15 +2,18 @@ import { Types } from 'mongoose';
 import { BoardModel } from '../models/Board';
 import { ColumnModel } from '../models/Column';
 import { isFinalColumn } from '../utils/templates';
+import { isFinalColumn } from '../utils/templates';
 import { CardModel } from '../models/Card';
 import type { CompletedCard, GroupPerformanceResponse, UserPerformanceResponse } from '../dtos/response/reportResponseDto';
 import { boardSprintDeadlines } from '../service/sprintAccess';
 
 type ReportCard = Pick<CompletedCard, 'columnId' | 'assignedTo' | 'dueDate' | 'status'>;
+type ReportCard = Pick<CompletedCard, 'columnId' | 'assignedTo' | 'dueDate' | 'status'>;
 
 const emptyPerformance = (): GroupPerformanceResponse => ({ created: 0, completed: 0, overdue: 0, pending: 0 });
 
 function finalColumns(columns: { _id: Types.ObjectId; name: string }[]) {
+  return columns.filter(column => isFinalColumn(column.name)).map(column => column._id);
   return columns.filter(column => isFinalColumn(column.name)).map(column => column._id);
 }
 
@@ -25,12 +28,16 @@ function addCard(counts: GroupPerformanceResponse, completed: boolean, overdue: 
 }
 
 function summarizeCards(cards: ReportCard[], isCompleted: (card: ReportCard) => boolean, boardEnd?: Date | null) {
+function summarizeCards(cards: ReportCard[], isCompleted: (card: ReportCard) => boolean, boardEnd?: Date | null) {
   const now = new Date();
   const totals = emptyPerformance();
   const unassigned = emptyPerformance();
   const byUser = new Map<string, GroupPerformanceResponse>();
 
   for (const card of cards) {
+    const completed = isCompleted(card);
+    const dueDate = card.dueDate ? new Date(card.dueDate) : boardEnd;
+    const overdue = Boolean((dueDate && dueDate < now) || (boardEnd && boardEnd < now));
     const completed = isCompleted(card);
     const dueDate = card.dueDate ? new Date(card.dueDate) : boardEnd;
     const overdue = Boolean((dueDate && dueDate < now) || (boardEnd && boardEnd < now));
@@ -54,14 +61,11 @@ function completedByColumn(columns: { _id: Types.ObjectId; name: string }[]) {
   return (card: ReportCard) => finished.has(card.columnId.toString());
 }
 
-<<<<<<< HEAD
 function completedByStatus(columns: { _id: Types.ObjectId; name: string }[]) {
   const isInFinalColumn = completedByColumn(columns);
   return (card: ReportCard) => card.status == null ? isInFinalColumn(card) : card.status === 'completada';
 }
 
-=======
->>>>>>> 1209a72771acb3228d76e7bbd3a6b29e91dc51f0
 export class ReportRepository {
   async getBoardScope(boardId: string) {
     return BoardModel.findById(boardId).select('groupId endDate').lean();
@@ -71,12 +75,7 @@ export class ReportRepository {
     const columns = await ColumnModel.find({ boardId }).select('_id name').lean();
     const cards = await CardModel.find({ columnId: { $in: columns.map(column => column._id) } })
       .sort({ completedAt: -1, updatedAt: -1, _id: -1 }).lean();
-<<<<<<< HEAD
     const isCompleted = completedByStatus(columns);
-=======
-    const isInFinalColumn = completedByColumn(columns);
-    const isCompleted = (card: ReportCard) => card.status == null ? isInFinalColumn(card) : card.status === 'completada';
->>>>>>> 1209a72771acb3228d76e7bbd3a6b29e91dc51f0
     return {
       ...summarizeCards(cards, isCompleted, endDate),
       completed: cards.filter(isCompleted),
@@ -99,7 +98,6 @@ export class ReportRepository {
     const columns = await ColumnModel.find({ boardId: { $in: boards.map(board => board._id) } })
       .select('_id name boardId').lean();
     const cards = await CardModel.find({ columnId: { $in: columns.map(column => column._id) } })
-<<<<<<< HEAD
       .select('columnId assignedTo dueDate status title completedAt').lean();
     const boardDetails = new Map(boards.map(board => {
       const id = board._id.toString();
@@ -136,10 +134,6 @@ export class ReportRepository {
         upcoming: upcoming.slice(0, 8),
       },
     };
-=======
-      .select('columnId assignedTo dueDate').lean().exec();
-    return summarizeCards(cards, completedByColumn(columns));
->>>>>>> 1209a72771acb3228d76e7bbd3a6b29e91dc51f0
   }
 
   async getUserPerformance(userId: string, startDate?: string, endDate?: string): Promise<UserPerformanceResponse> {
@@ -154,6 +148,7 @@ export class ReportRepository {
     }).select('columnId assignedTo dueDate').lean().exec();
     const columnIds = [...new Set(cards.map(card => card.columnId.toString()))];
     const columns = await ColumnModel.find({ _id: { $in: columnIds } }).select('_id name').lean().exec();
+    return { userId, ...summarizeCards(cards, completedByColumn(columns)).totals };
     return { userId, ...summarizeCards(cards, completedByColumn(columns)).totals };
   }
 

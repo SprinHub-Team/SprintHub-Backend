@@ -5,15 +5,14 @@ import { SprintModel } from './Sprint';
 
 export const GROUP_PROJECT_TYPES = ['software', 'general'] as const;
 
+export const GROUP_PROJECT_TYPES = ['software', 'general'] as const;
+
 const GroupSchema = new Schema(
   {
     name: { type: String, required: true },
     description: { type: String },
     projectType: { type: String, enum: GROUP_PROJECT_TYPES, default: 'software', required: true },
-<<<<<<< HEAD
     githubRepository: { type: String },
-=======
->>>>>>> 1209a72771acb3228d76e7bbd3a6b29e91dc51f0
     profilePicture: {
       path:{ type: String },
       fileName: { type: String },

@@ -14,23 +14,16 @@ export class BoardMapper {
       groupId: board.groupId.toString(),
       startDate: board.startDate?.toISOString() ?? null,
       endDate: board.endDate?.toISOString() ?? null,
-<<<<<<< HEAD
       sprintEndDate: sprintEndDate?.toISOString() ?? null,
-=======
->>>>>>> 1209a72771acb3228d76e7bbd3a6b29e91dc51f0
     };
   }
 
 
   public static toDetailsResponse(board: BoardWhitDetails, sprint?: Pick<ISprint, '_id' | 'endDate' | 'status'> | null): BoardDetailsResponse {
     return {
-<<<<<<< HEAD
     ...BoardMapper.toResponse(board, sprint?.endDate),
     sprintId: sprint?._id.toString() ?? null,
     sprintCompleted: sprint?.status === 'completado',
-=======
-    ...BoardMapper.toResponse(board),
->>>>>>> 1209a72771acb3228d76e7bbd3a6b29e91dc51f0
     columns: orderBoardColumns(board.columns ?? []).map(column => ColumnMapper.toDetailsResponse(column))
     };
   }

@@ -1,7 +1,4 @@
-<<<<<<< HEAD
 import { assertBoardWritable, assertSprintDeadline, closeExpiredSprints, frozenBacklogCards } from './sprintAccess';
-=======
->>>>>>> 1209a72771acb3228d76e7bbd3a6b29e91dc51f0
 import mongoose, { type ClientSession } from 'mongoose';
 import { CardModel } from '../models/Card';
 import { SprintModel } from '../models/Sprint';
@@ -20,6 +17,7 @@ import type SupabaseStorageService from './storage/supabaseStorageService';
 export class CardPBService {
   constructor(
     private readonly cardPBRepository: CardPBRepository,
+    private readonly cardPBRepository: CardPBRepository,
     private readonly groupRepository: GroupRepository,
     private readonly cardRepository: CardRepository,
     private readonly storage: SupabaseStorageService,
@@ -36,13 +34,9 @@ export class CardPBService {
     if (!sprintId) return null;
     const sprint = await SprintModel.findById(sprintId).session(session ?? null);
     if (!sprint || sprint.groupId.toString() !== groupId) throw new AppError('El sprint no pertenece al grupo', 404);
-<<<<<<< HEAD
     assertSprintDeadline(sprint);
     if (sprint.status === 'completado') throw new AppError('El sprint ya está cerrado', 409);
     if (sprint.boardId) await assertBoardWritable(sprint.boardId.toString(), session);
-=======
-    if (sprint.status === 'completado') throw new AppError('El sprint ya está cerrado', 409);
->>>>>>> 1209a72771acb3228d76e7bbd3a6b29e91dc51f0
     return sprint;
   }
 
@@ -51,10 +45,7 @@ export class CardPBService {
     if (!card) throw new AppError('Tarjeta no encontrada', 404);
     await this.authorize(card.groupId.toString(), userId);
     await this.openSprint(card.groupId.toString(), card.sprintId?.toString(), session);
-<<<<<<< HEAD
     if ((await frozenBacklogCards([id], session)).has(id)) throw new AppError('El tablero del sprint es de solo lectura', 409);
-=======
->>>>>>> 1209a72771acb3228d76e7bbd3a6b29e91dc51f0
     return card;
   }
 
@@ -79,13 +70,13 @@ export class CardPBService {
 
   async getPlanning(groupId: string, userId: string) {
     await this.authorize(groupId, userId);
-<<<<<<< HEAD
     await closeExpiredSprints(groupId);
-=======
->>>>>>> 1209a72771acb3228d76e7bbd3a6b29e91dc51f0
     return this.cardPBRepository.planning(groupId);
   }
 
+  async reorder(groupId: string, sprintId: string | null, ids: string[], userId: string) {
+    await this.authorize(groupId, userId);
+    await this.openSprint(groupId, sprintId);
   async reorder(groupId: string, sprintId: string | null, ids: string[], userId: string) {
     await this.authorize(groupId, userId);
     await this.openSprint(groupId, sprintId);
@@ -96,13 +87,14 @@ export class CardPBService {
     if (existing.size !== ids.length || ids.some(id => !existing.has(id))) {
       throw new AppError('El backlog cambió. Actualiza la vista antes de reordenar', 409);
     }
-<<<<<<< HEAD
     const frozen = await frozenBacklogCards(ids);
     await this.cardPBRepository.reorder(groupId, sprintId, ids, frozen);
-=======
-    await this.cardPBRepository.reorder(groupId, sprintId, ids);
->>>>>>> 1209a72771acb3228d76e7bbd3a6b29e91dc51f0
   }
+
+  async create(data: CreateCardPbInput, userId: string): Promise<CardPbResponse> {
+    await this.authorize(data.groupId, userId);
+    await this.validateAssignee(data.groupId, data.assignedTo);
+    const sprint = await this.openSprint(data.groupId, data.sprintId);
 
   async create(data: CreateCardPbInput, userId: string): Promise<CardPbResponse> {
     await this.authorize(data.groupId, userId);
@@ -114,9 +106,56 @@ export class CardPBService {
       startDate: sprint?.startDate,
       dueDate: sprint?.endDate,
       completedAt: data.status === 'completada' ? new Date() : null,
+      startDate: sprint?.startDate,
+      dueDate: sprint?.endDate,
+      completedAt: data.status === 'completada' ? new Date() : null,
     });
     return CardPbMapper.toResponse(card, sprint);
+    return CardPbMapper.toResponse(card, sprint);
   }
+
+  async update(id: string, data: UpdateCardPbInput, userId: string): Promise<CardPbResponse> {
+    const linkedId = await mongoose.connection.transaction(async session => {
+      const previous = await this.editableCard(id, userId, session);
+      await this.validateAssignee(previous.groupId.toString(), data.assignedTo);
+      const { rank, subtask, ...fields } = data;
+      const completedAt = fields.status === undefined ? undefined
+        : fields.status === 'completada' ? previous.completedAt ?? new Date() : null;
+      if (subtask) await this.cardPBRepository.changeSubtask(id, subtask, session);
+      const linked = await this.cardPBRepository.updateLinked(id,
+        { $set: { ...fields, rank, completedAt } }, { $set: { ...fields, completedAt } }, session);
+      return linked?.id;
+    });
+    return this.publishUpdate(id, linkedId);
+  }
+
+  async addFile(id: string, data: UploadFileInputRequest, userId: string) {
+    await this.editableCard(id, userId);
+    const file = await this.storage.upload({ ...data, path: 'CardsFiles' });
+    let linkedId: string | undefined;
+    try {
+      linkedId = await mongoose.connection.transaction(async session => {
+        await this.editableCard(id, userId, session);
+        const update = { $push: { files: file } };
+        return (await this.cardPBRepository.updateLinked(id, update, update, session))?.id;
+      });
+    } catch (error) {
+      await this.storage.deleteUnreferencedCardFiles([file.path]);
+      throw error;
+    }
+    return this.publishUpdate(id, linkedId);
+  }
+
+  async removeFile(id: string, filePath: string, userId: string) {
+    const linkedId = await mongoose.connection.transaction(async session => {
+      const card = await this.editableCard(id, userId, session);
+      const linked = await CardModel.exists({ sourceBacklogId: id, 'files.path': filePath }).session(session);
+      if (!linked && !card.files?.some(file => file.path === filePath)) throw new AppError('Archivo no encontrado', 404);
+      const update = { $pull: { files: { path: filePath } } };
+      return (await this.cardPBRepository.updateLinked(id, update, update, session))?.id;
+    });
+    await this.storage.deleteUnreferencedCardFiles([filePath]);
+    return this.publishUpdate(id, linkedId);
 
   async update(id: string, data: UpdateCardPbInput, userId: string): Promise<CardPbResponse> {
     const linkedId = await mongoose.connection.transaction(async session => {
@@ -166,20 +205,24 @@ export class CardPBService {
     await this.authorize(data.groupId, userId);
     const cards = await this.cardPBRepository.findBacklogByGroup(data.groupId, data.search, data.assignedTo);
     return cards.map(card => CardPbMapper.toResponse(card));
+
+  async getBacklog(data: GetBacklogInput, userId: string): Promise<CardPbResponse[]> {
+    await this.authorize(data.groupId, userId);
+    const cards = await this.cardPBRepository.findBacklogByGroup(data.groupId, data.search, data.assignedTo);
+    return cards.map(card => CardPbMapper.toResponse(card));
   }
 
   async delete(id: string, userId: string): Promise<CardPbResponse> {
     const card = await this.cardPBRepository.findById(id);
     if (!card) throw new AppError('Tarjeta no encontrada', 404);
     await this.authorize(card.groupId.toString(), userId, true);
-<<<<<<< HEAD
     await this.openSprint(card.groupId.toString(), card.sprintId?.toString());
-=======
->>>>>>> 1209a72771acb3228d76e7bbd3a6b29e91dc51f0
     if (await CardModel.exists({ sourceBacklogId: id })) {
       throw new AppError('Elimina primero la tarjeta vinculada del tablero', 409);
     }
     const deleted = await this.cardPBRepository.delete(id);
+    if (!deleted) throw new AppError('Tarjeta no encontrada', 404);
+    await this.storage.deleteUnreferencedCardFiles((deleted.files ?? []).map(file => file.path));
     if (!deleted) throw new AppError('Tarjeta no encontrada', 404);
     await this.storage.deleteUnreferencedCardFiles((deleted.files ?? []).map(file => file.path));
     return CardPbMapper.toResponse(deleted);
@@ -187,7 +230,12 @@ export class CardPBService {
 
   async exportBacklogToCsv(groupId: string, userId: string): Promise<string> {
     await this.authorize(groupId, userId);
+    await this.authorize(groupId, userId);
     const cards = await this.cardPBRepository.findBacklogByGroup(groupId);
+    const cell = (value: string) => '"' + (/^[=+@\-\t\r]/.test(value) ? "'" : "") + value.replace(/"/g, '""') + '"';
+    const rows = cards.map(card =>
+      [card.title, card.description ?? '', card.priority, card.assignedTo?.name ?? 'Sin asignar'].map(cell).join(','));
+    return 'Titulo,Descripcion,Prioridad,Asignado\n' + rows.join('\n');
     const cell = (value: string) => '"' + (/^[=+@\-\t\r]/.test(value) ? "'" : "") + value.replace(/"/g, '""') + '"';
     const rows = cards.map(card =>
       [card.title, card.description ?? '', card.priority, card.assignedTo?.name ?? 'Sin asignar'].map(cell).join(','));

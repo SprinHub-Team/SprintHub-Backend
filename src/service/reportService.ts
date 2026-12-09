@@ -2,6 +2,7 @@ import { ReportRepository } from '../repository/reportRepository';
 import { GroupRepository } from '../repository/groupRepository';
 import {
   BoardStatisticsResponse,
+  BoardStatisticsResponse,
   GroupPerformanceResponse,
   GroupStatisticsResponse,
   WorkspaceStatisticsResponse,
@@ -42,11 +43,7 @@ export class ReportService {
       this.groupRepository.findById(groupId),
       this.reportRepository.getGroupBreakdown(groupId),
     ]);
-<<<<<<< HEAD
     return { ...this.toStatistics(group, breakdown), overview: breakdown.overview };
-=======
-    return this.toStatistics(group, breakdown);
->>>>>>> 1209a72771acb3228d76e7bbd3a6b29e91dc51f0
   }
 
   async getBoardStatistics(boardId: string, userId: string): Promise<BoardStatisticsResponse> {
@@ -66,11 +63,7 @@ export class ReportService {
 
   private toStatistics(
     group: Awaited<ReturnType<GroupRepository['findById']>>,
-<<<<<<< HEAD
     breakdown: Pick<Awaited<ReturnType<ReportRepository['getGroupBreakdown']>>, 'totals' | 'unassigned' | 'byUser'>,
-=======
-    breakdown: Awaited<ReturnType<ReportRepository['getGroupBreakdown']>>,
->>>>>>> 1209a72771acb3228d76e7bbd3a6b29e91dc51f0
   ): GroupStatisticsResponse {
     if (!group) throw new AppError('Grupo no encontrado', 404);
     const users = group.members.filter(member => member.user).map(({ user }) => {

@@ -1,7 +1,4 @@
-<<<<<<< HEAD
 import { assertBoardWritable, boardSprint, boardSprintDeadlines } from './sprintAccess';
-=======
->>>>>>> 1209a72771acb3228d76e7bbd3a6b29e91dc51f0
 import mongoose from 'mongoose';
 import { BoardDetailsResponse, BoardResponse } from '../dtos/response/boardResponseDto';
 import { ApplyBoardTemplateInput, CreateBoardInput, UpdateBoardInput } from '../dtos/input/boardInputDto';
@@ -11,6 +8,7 @@ import { BoardRepository} from '../repository/boardRepository';
 import { GroupRepository } from '../repository/groupRepository';
 import ValidationError from '../errors/ValidationError';
 import { BOARD_TEMPLATES } from '../utils/templates';
+
 import { BoardMapper } from '../mappers/boardMapper';
 import AppError from '../errors/AppError';
 
@@ -87,6 +85,11 @@ export class BoardService{
             this.boardRepository.createWithTemplate(boardData, templateId, session)
         );
         return BoardMapper.toDetailsResponse(board);
+        const { templateId, ...boardData } = data;
+        const board = await mongoose.connection.transaction(session =>
+            this.boardRepository.createWithTemplate(boardData, templateId, session)
+        );
+        return BoardMapper.toDetailsResponse(board);
 
     }
 
@@ -147,6 +150,7 @@ export class BoardService{
         }
 
         if(cardsfilePaths.length > 0){
+        await this.supabaseStorageService.deleteUnreferencedCardFiles(cardsfilePaths);
         await this.supabaseStorageService.deleteUnreferencedCardFiles(cardsfilePaths);
         }
 
