@@ -1,8 +1,10 @@
 import { ReportRepository } from '../repository/reportRepository';
 import { GroupRepository } from '../repository/groupRepository';
 import {
+  BoardStatisticsResponse,
   GroupPerformanceResponse,
   GroupStatisticsResponse,
+  WorkspaceStatisticsResponse,
   UserPerformanceResponse,
   CompletedActivityResponse,
 } from '../dtos/response/reportResponseDto';
@@ -34,14 +36,35 @@ export class ReportService {
     return ReportMapper.toGroupPerformanceResponse(data);
   }
 
-  async getGroupStatistics(groupId: string, userId: string): Promise<GroupStatisticsResponse> {
+  async getGroupStatistics(groupId: string, userId: string): Promise<WorkspaceStatisticsResponse> {
     await this.authorizeGroupReport(groupId, userId);
     const [group, breakdown] = await Promise.all([
       this.groupRepository.findById(groupId),
       this.reportRepository.getGroupBreakdown(groupId),
     ]);
-    if (!group) throw new AppError('Grupo no encontrado', 404);
+    return { ...this.toStatistics(group, breakdown), overview: breakdown.overview };
+  }
 
+  async getBoardStatistics(boardId: string, userId: string): Promise<BoardStatisticsResponse> {
+    const board = await this.reportRepository.getBoardScope(boardId);
+    if (!board) throw new AppError('Tablero no encontrado', 404);
+    const groupId = board.groupId.toString();
+    await this.authorizeGroupReport(groupId, userId);
+    const [group, breakdown] = await Promise.all([
+      this.groupRepository.findById(groupId),
+      this.reportRepository.getBoardBreakdown(boardId, board.endDate),
+    ]);
+    return {
+      ...this.toStatistics(group, breakdown),
+      completed: ReportMapper.toCompletedActivitiesResponse(breakdown.completed),
+    };
+  }
+
+  private toStatistics(
+    group: Awaited<ReturnType<GroupRepository['findById']>>,
+    breakdown: Pick<Awaited<ReturnType<ReportRepository['getGroupBreakdown']>>, 'totals' | 'unassigned' | 'byUser'>,
+  ): GroupStatisticsResponse {
+    if (!group) throw new AppError('Grupo no encontrado', 404);
     const users = group.members.filter(member => member.user).map(({ user }) => {
       const id = user._id.toString();
       return {

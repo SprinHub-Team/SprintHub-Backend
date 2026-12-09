@@ -1,4 +1,5 @@
 import {ZodError} from 'zod';
+import { MulterError } from 'multer';
 import{Request,Response,NextFunction} from 'express';
 import AppError from '../errors/AppError';
 import ValidationError from '../errors/ValidationError';
@@ -15,6 +16,14 @@ export const errorMiddleware = (
         res.status(400).json({
             message: 'Datos invalidos',
             errors: error.issues
+        });
+        return;
+    }
+
+    if (error instanceof MulterError) {
+        const tooLarge = error.code === 'LIMIT_FILE_SIZE';
+        res.status(tooLarge ? 413 : 400).json({
+            message: tooLarge ? 'El archivo supera el límite máximo de 15 MB' : 'No se pudo recibir el archivo',
         });
         return;
     }

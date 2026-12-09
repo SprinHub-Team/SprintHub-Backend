@@ -1,4 +1,4 @@
-import { Request, Response } from 'express';
+import { Request, Response, NextFunction } from 'express';
 import { UserService } from '../service/userService';
 import { mongoIdSchema } from '../utils/idValidator';
 import { updateUserInputSchema } from '../dtos/input/userInputDto';
@@ -24,7 +24,7 @@ export class UserController {
     }
   }
 
-  async updateUser(req: Request, res: Response) {
+  async updateUser(req: Request, res: Response, next: NextFunction) {
 
     try {
 
@@ -42,9 +42,8 @@ export class UserController {
       );
 
       return res.status(200).json(updatedUser);
-
-    } catch (error: any) {
-      return res.status(400).json({ message: error.message });
+    } catch (error: unknown) {
+      next(error);
     }
 
   }

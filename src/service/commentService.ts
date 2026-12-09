@@ -1,3 +1,4 @@
+import { assertCardWritable } from './sprintAccess';
 import { CreateCommentInput, UpdateCommentInput } from '../dtos/input/commentInputDto';
 import { CommentDetailsResponse } from '../dtos/response/commentResponseDto';
 import ValidationError from '../errors/ValidationError';
@@ -33,6 +34,7 @@ export class CommentService{
             throw new ValidationError('El usuario no tiene permiso para realizar esta acción');
         }
 
+        await assertCardWritable(cardContext.boardId, cardContext.sourceBacklogId);
         try{
 
             const comment = await this.commentRepository.create({...data, createdBy: userId});
@@ -65,6 +67,7 @@ export class CommentService{
             throw new ValidationError('El usuario no tiene permiso para realizar esta acción');
         }
 
+        await assertCardWritable(commentContext.boardId, commentContext.sourceBacklogId);
         const comment = await this.commentRepository.update(data.commentId, data);
 
         if(!comment){
@@ -92,6 +95,7 @@ export class CommentService{
             throw new ValidationError('El usuario no tiene permiso para realizar esta acción');
         }
 
+        await assertCardWritable(commentContext.boardId, commentContext.sourceBacklogId);
         const eliminado = await this.commentRepository.delete(id);
         if(!eliminado){
             throw new ValidationError('El comentario que se intenta eliminar no existe');

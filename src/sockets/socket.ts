@@ -25,6 +25,7 @@ export function configureSockets(httpServer: HttpServer){
     io.on('connection', (socket: AuthSocket)=>{
         console.log(`[Socket] Usuario ${socket.data.userId} conectado (${socket.id})`);
 
+        void socket.join('user:' + socket.data.userId);
         registerBoardHandlers(io, socket);
         registerColumnsHandlers(io, socket);
         registerCardHandlers(io, socket);

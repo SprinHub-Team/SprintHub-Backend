@@ -6,6 +6,7 @@ export type SprintResponse = {
   endDate: string;
   status: 'planificado' | 'activo' | 'completado';
   groupId: string;
+  boardId: string | null;
   createdAt: string;
   updatedAt: string;
 };

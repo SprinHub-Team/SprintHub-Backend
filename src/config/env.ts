@@ -1,6 +1,6 @@
 import dotenv from 'dotenv';
 import { EnvDto, envSchema } from '../utils/EnvDto';
-import { ZodError } from 'zod/v3';
+import { ZodError } from 'zod';
 dotenv.config();
 
 let env: EnvDto;
@@ -17,6 +17,14 @@ try {
     supabaseKey: process.env.SUPABASE_SECRET_KEY,
     cloudinaryName: process.env.CLOUDINARY_CLOUD_NAME,
     cloudinaryApiKey: process.env.CLOUDINARY_API_KEY,
+    otpEmailProvider: process.env.OTP_EMAIL_PROVIDER || undefined,
+    smtpHost: process.env.SMTP_HOST,
+    smtpPort: process.env.SMTP_PORT || undefined,
+    smtpSecure: process.env.SMTP_SECURE || undefined,
+    smtpUser: process.env.SMTP_USER,
+    smtpPassword: process.env.SMTP_PASSWORD,
+    resendApiKey: process.env.RESEND_API_KEY,
+    otpFromEmail: process.env.OTP_FROM_EMAIL,
     cloudinaryApiSecret: process.env.CLOUDINARY_API_SECRET,
   });
 

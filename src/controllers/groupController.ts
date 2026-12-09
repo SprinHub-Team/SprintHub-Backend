@@ -1,12 +1,59 @@
+import { z } from 'zod';
 import { Request, Response, NextFunction } from 'express';
 import { GroupService } from '../service/groupService';
+import { githubCommitInput, githubHistoryInput, githubPageInput, githubRepositoryInput, type GitHubRepositoryService } from '../service/githubRepositoryService';
 import { mongoIdSchema } from '../utils/idValidator';
 import { addGroupMemberInputSchema, createGroupInputSchema, removeGroupMemberInputSchema, updateGroupInputSchema, updateGroupMemberRoleInputSchema } from '../dtos/input/groupInputDto';
 
 export class GroupController {
   constructor(
     private readonly groupService: GroupService,
+    private readonly githubService: GitHubRepositoryService,
   ) {}
+
+  async getGitHub(req: Request, res: Response, next: NextFunction) {
+    try {
+      const groupId = mongoIdSchema.parse(req.params.id);
+      res.json({ data: await this.githubService.get(groupId, req.user.userId) });
+    } catch (error) { next(error); }
+  }
+
+  async linkGitHub(req: Request, res: Response, next: NextFunction) {
+    try {
+      const groupId = mongoIdSchema.parse(req.params.id);
+      const { repository } = githubRepositoryInput.parse(req.body);
+      res.json({ data: await this.githubService.link(groupId, req.user.userId, repository) });
+    } catch (error) { next(error); }
+  }
+
+  async unlinkGitHub(req: Request, res: Response, next: NextFunction) {
+    try {
+      const groupId = mongoIdSchema.parse(req.params.id);
+      await this.githubService.unlink(groupId, req.user.userId);
+      res.status(204).end();
+    } catch (error) { next(error); }
+  }
+
+  async gitHubBranches(req: Request, res: Response, next: NextFunction) {
+    try {
+      const groupId = mongoIdSchema.parse(req.params.id);
+      res.json({ data: await this.githubService.branches(groupId, req.user.userId, githubPageInput.parse(req.query.page)) });
+    } catch (error) { next(error); }
+  }
+
+  async gitHubHistory(req: Request, res: Response, next: NextFunction) {
+    try {
+      const groupId = mongoIdSchema.parse(req.params.id);
+      res.json({ data: await this.githubService.history(groupId, req.user.userId, githubHistoryInput.parse(req.query)) });
+    } catch (error) { next(error); }
+  }
+
+  async gitHubCommit(req: Request, res: Response, next: NextFunction) {
+    try {
+      const groupId = mongoIdSchema.parse(req.params.id);
+      res.json({ data: await this.githubService.detail(groupId, req.user.userId, githubCommitInput.parse(req.params.sha)) });
+    } catch (error) { next(error); }
+  }
 
     async getMyGroups(
     req: Request,
@@ -120,6 +167,14 @@ export class GroupController {
     } catch (error) {
       next(error);
     }
+  }
+
+  async searchMemberCandidates(req: Request, res: Response, next: NextFunction) {
+    try {
+      const groupId = mongoIdSchema.parse(req.params.groupId);
+      const query = z.string().trim().min(3).max(100).parse(req.query.q);
+      res.json({ data: await this.groupService.searchMemberCandidates(groupId, query, req.user.userId) });
+    } catch (error) { next(error); }
   }
 
   async addMember(

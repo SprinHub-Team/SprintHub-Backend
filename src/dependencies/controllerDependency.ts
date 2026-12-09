@@ -15,6 +15,6 @@ export const controllers = {
   projectDd: new ProjectDocumentController(s.projectDd),
   sprint: new SprintController(s.sprint),
   user: new UserController(s.user),
-  group: new GroupController(s.group),
+  group: new GroupController(s.group, s.github),
   report: new ReportController(s.report)
 };

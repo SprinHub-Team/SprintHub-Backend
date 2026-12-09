@@ -48,6 +48,7 @@ export class ReportMapper {
         url: f.url,
         path: f.path,
       })),
+      completedAt: card.completedAt?.toISOString() ?? null,
       createdAt: card.createdAt ? new Date(card.createdAt).toISOString() : null,
     }));
   }

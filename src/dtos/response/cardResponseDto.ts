@@ -15,6 +15,7 @@ export interface CardDetailsResponse {
   title: string;
   description: string;
   columnId: string;
+  startDate: string | null;
   dueDate: string | null;
   priority: 'alta' | 'media' | 'baja';
   files: { fileName: string; url: string; path: string }[];

@@ -1,28 +1,15 @@
 import { ICardPB } from '../../models/CardPB';
-import { IUser } from '../../models/User';
+import { CardDetailsResponse } from './cardResponseDto';
+import { UserReference } from './userResponseDto';
 
 export type CardPbWithUser = Omit<ICardPB, 'assignedTo'> & {
-  assignedTo: IUser | null;
+  assignedTo: UserReference | null;
 };
 
-export type CardPbResponse = {
-  id: string;
+export type CardPbResponse = Omit<CardDetailsResponse, 'columnId' | 'comments'> & {
   rank: number;
-  issueType: 'historia' | 'tarea' | 'error';
-  epic: string;
-  storyPoints: number;
-  status: 'pendiente' | 'en_progreso' | 'completada';
-  title: string;
-  description: string;
   groupId: string;
   sprintId: string | null;
-  assignedTo: {
-    id: string;
-    name: string;
-    email: string;
-  } | null;
-  dueDate: string | null;
-  priority: 'alta' | 'media' | 'baja';
   createdAt: string;
   updatedAt: string;
 };

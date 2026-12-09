@@ -4,6 +4,8 @@ import AppError from '../errors/AppError';
 
 const storage = multer.memoryStorage();
 
+export const uploadCardFile = multer({ storage, limits: { fileSize: 15 * 1024 * 1024, files: 1 } });
+
 const CLOUDINARY_ALLOWED: Record<string, string[]> = {
   '.png': ['image/png'],
   '.jpg': ['image/jpeg', 'image/pjpeg'],

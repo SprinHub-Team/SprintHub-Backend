@@ -63,7 +63,7 @@ export class CommentRepository {
 
   }
 
-  async getCommentContext(id: string): Promise<{ groupId: string; boardId: string } | null> {
+  async getCommentContext(id: string): Promise<{ groupId: string; boardId: string; sourceBacklogId?: string } | null> {
       
     const [resultado] = await CommentModel.aggregate([
 
@@ -82,6 +82,7 @@ export class CommentRepository {
         $project: {
           _id: 0,
           boardId: { $toString: '$board._id' },
+          sourceBacklogId: { $toString: '$card.sourceBacklogId' },
           groupId: { $toString: '$board.groupId' }
         }
       }

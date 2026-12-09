@@ -10,6 +10,14 @@ export const envSchema = z.object({
   supabaseKey: z.string().min(1, { error: 'SUPABASE_SECRET_KEY es requerida' }),
   cloudinaryName: z.string().min(1, { error: 'CLOUDINARY_CLOUD_NAME es requerida' }),
   cloudinaryApiKey: z.string().min(1, { error: 'CLOUDINARY_API_KEY es requerida' }),
+  otpEmailProvider: z.enum(['smtp', 'resend']).optional(),
+  smtpHost: z.string().trim().optional(),
+  smtpPort: z.coerce.number().int().min(1).max(65535).default(465),
+  smtpSecure: z.enum(['true', 'false']).transform(value => value === 'true').optional(),
+  smtpUser: z.string().trim().optional(),
+  smtpPassword: z.string().optional(),
+  resendApiKey: z.string().optional(),
+  otpFromEmail: z.string().optional(),
   cloudinaryApiSecret: z.string().min(1, { error: 'CLOUDINARY_API_SECRET es requerida' }),
 });
 

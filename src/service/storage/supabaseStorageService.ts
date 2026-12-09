@@ -1,3 +1,5 @@
+import { CardPBModel } from '../../models/CardPB';
+import { CardModel } from '../../models/Card';
 import supabase from '../../config/supabase';
 import { UploadFileInputDto, UploadFileResultDto } from '../../utils/FileDto';
 import ValidationError from '../../errors/ValidationError';
@@ -46,6 +48,17 @@ async delete(filePath: string): Promise<void> {
     throw new ValidationError(`Error al eliminar el archivo: ${error.message}`);
 
     }
+}
+
+async deleteUnreferencedCardFiles(filePaths: string[]): Promise<void> {
+    if (!filePaths.length) return;
+    const query = { 'files.path': { $in: filePaths } };
+    const [boardCards, backlogCards] = await Promise.all([
+        CardModel.find(query).select('files.path').lean(),
+        CardPBModel.find(query).select('files.path').lean(),
+    ]);
+    const referenced = new Set([...boardCards, ...backlogCards].flatMap(card => (card.files ?? []).map(file => file.path)));
+    await this.deleteMany([...new Set(filePaths)].filter(path => !referenced.has(path)));
 }
 
 async deleteMany(filePaths: string[]): Promise<void> {

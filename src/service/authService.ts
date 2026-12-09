@@ -1,4 +1,6 @@
-import { AuthLoginResponse, AuthRegisterResponse } from '../dtos/response/authResponseDto';
+import mongoose from 'mongoose';
+import type { EmailAddressVerificationService } from './emailAddressVerificationService';
+import { AuthLoginResponse } from '../dtos/response/authResponseDto';
 import { LoginInput, RegisterInput } from '../dtos/input/authInputDto';
 import { UserRepository } from '../repository/userRepository';
 import { JwtPayload } from '../utils/JwtPayload';
@@ -13,11 +15,13 @@ import AppError from '../errors/AppError';
 export class AuthService {
   constructor(
     private userRepository: UserRepository,
-    private cloudinaryStorageService: CloudinaryStorageService
+    private cloudinaryStorageService: CloudinaryStorageService,
+    private readonly emailAddresses: EmailAddressVerificationService
   ) {}
 
   async register(data: RegisterInput): Promise<void> {
 
+    const proof = await this.emailAddresses.check(data.email, data.requestId, data.code);
     const existingUser = await this.userRepository.findByEmail(data.email);
 
     if (existingUser) {
@@ -26,31 +30,29 @@ export class AuthService {
 
     const passwordHash = await bcrypt.hash(data.password, 10);
 
-    let profilePicture = undefined;
+    const profilePicture = data.profilePicture
+      ? await this.cloudinaryStorageService.upload({ ...data.profilePicture, path: 'UserImages' })
+      : undefined;
+    try {
 
-    try{
-
-      if(data.profilePicture){
-        profilePicture = await this.cloudinaryStorageService.upload({...data.profilePicture, path: 'UserImages'});
-      }
-
-      await this.userRepository.create({
-        name : data.name,
-        email: data.email,
-        document: data.document,
-        passwordHash,
-        ...(profilePicture && {profilePicture})
+      await mongoose.connection.transaction(async session => {
+        await this.emailAddresses.consume(proof, session);
+        await this.userRepository.create({
+          name: data.name,
+          email: data.email,
+          document: data.document,
+          passwordHash,
+          profilePicture,
+        }, session);
       });
 
     }catch(error: unknown){
 
-      if(profilePicture){
-        await this.cloudinaryStorageService.delete(profilePicture.path);
+      if (profilePicture) await this.cloudinaryStorageService.delete(profilePicture.path).catch(console.error);
+      if ((error as { code?: number })?.code === 11000) {
+        throw new AppError('El correo o documento ya está registrado.', 409);
       }
-
-      const errorMessage = error instanceof Error ? error.message : 'Error desconocido';
-
-      throw new AppError(`Error al crear el usuario ${errorMessage}`, 500);
+      throw error;
 
     }
 
@@ -61,7 +63,7 @@ export class AuthService {
     const user = await this.userRepository.findByEmail(data.email);
 
     if (!user) {
-      throw new Error('Credenciales inválidas');
+      throw new AppError('Credenciales inválidas', 401);
     }
 
     const isValidPassword = await bcrypt.compare(
@@ -70,11 +72,12 @@ export class AuthService {
     );
 
     if (!isValidPassword) {
-      throw new Error('Credenciales inválidas');
+      throw new AppError('Credenciales inválidas', 401);
     }
 
     const payload: JwtPayload = {
       userId: user._id.toString(),
+      tokenVersion: user.tokenVersion ?? 0,
     };
 
     const token = jwt.sign(payload, env.jwtsecret, {

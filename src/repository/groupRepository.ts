@@ -3,6 +3,18 @@ import { UserReference } from '../dtos/response/userResponseDto';
 import { GroupModel, IGroup } from '../models/Group';
 
 export class GroupRepository {  
+
+  async readGitHubRepository(groupId: string, userId: string) {
+    return GroupModel.findOne({ _id: groupId, 'members.user': userId }).select('githubRepository').lean();
+  }
+
+  async setGitHubRepository(groupId: string, userId: string, repository: string | null) {
+    const result = await GroupModel.updateOne({
+      _id: groupId,
+      members: { $elemMatch: { user: userId, role: 'admin' } },
+    }, repository ? { $set: { githubRepository: repository } } : { $unset: { githubRepository: 1 } });
+    return result.matchedCount > 0;
+  }
   
   async findById(id: string): Promise<GroupWithDetailsResponse | null> {
     return GroupModel.findById(id)
@@ -35,7 +47,7 @@ export class GroupRepository {
   }
 
   async create(
-  data: Pick<IGroup, 'name' | 'description' | 'profilePicture'>,
+  data: Pick<IGroup, 'name' | 'description' | 'profilePicture' | 'projectType'>,
   creatorId: string,
 ): Promise<IGroup> {
   const group = await GroupModel.create({
@@ -120,10 +132,16 @@ export class GroupRepository {
     return exists !== null;
   }
 
-  async isMemberAndRoleValid(groupId: string, userId: string, roles: string[]): Promise<boolean> {
+  async isMemberAndRoleValid(
+    groupId: string,
+    userId: string,
+    roles: string[],
+    options?: { softwareOnly: boolean },
+  ): Promise<boolean> {
    
     const resultado = await GroupModel.exists({
       _id: groupId,
+      ...(options?.softwareOnly ? { $or: [{ projectType: 'software' }, { projectType: { $exists: false } }] } : {}),
       members: { $elemMatch: { user: userId, role: { $in: roles } } },
     });
 

@@ -1,5 +1,6 @@
+import { assertBoardWritable, assertCardWritable } from './sprintAccess';
+import mongoose from 'mongoose';
 import { CardPBModel } from '../models/CardPB';
-import { CardModel } from '../models/Card';
 import { CardDetailsResponse } from '../dtos/response/cardResponseDto';
 import { CreateCardInput, RemoveCardFileInput, UpdateCardInput } from '../dtos/input/cardInputDto';
 import SupabaseStorageService from './storage/supabaseStorageService';
@@ -9,6 +10,7 @@ import { GroupRepository } from '../repository/groupRepository';
 import { CardRepository } from '../repository/cardRepository';
 import { UserRepository} from '../repository/userRepository';
 import ValidationError from '../errors/ValidationError';
+import { isFinalColumn } from '../utils/templates';
 import { CardMapper } from '../mappers/cardMapper';
 
 
@@ -43,6 +45,7 @@ export class CardService{
         if (data.assignedTo && !await this.groupRepository.isMember(columnContext.groupId, data.assignedTo)) {
             throw new ValidationError('El responsable debe pertenecer al grupo');
         }
+        await assertBoardWritable(columnContext.boardId);
         try{
 
         const card = await this.cardRepository.create({
@@ -50,7 +53,9 @@ export class CardService{
             description: data.description,
             columnId: data.columnId,
             assignedTo: data.assignedTo,
-            priority: data.priority, dueDate: data.dueDate,
+            priority: data.priority,
+            startDate: columnContext.startDate,
+            dueDate: columnContext.endDate,
         }); 
 
         return {card: CardMapper.toDetailsResponse(card), boardId: columnContext.boardId}
@@ -88,31 +93,39 @@ export class CardService{
         if (!destination || destination.boardId !== cardContext.boardId) {
             throw new ValidationError('La columna destino debe pertenecer al mismo tablero');
         }
-        const previous = await this.cardRepository.findById(data.cardId);
-        if (!previous) throw new ValidationError('Tarjeta no encontrada');
-        if (data.subtask) await this.cardRepository.changeSubtask(data.cardId, data.subtask);
-        const card = await this.cardRepository.update(data.cardId, {
-            description: data.description,
-            title: data.title,
-            columnId: data.columnId,
-            assignedTo: data.assignedTo,
-            priority: data.priority,
-            dueDate: data.dueDate,
-            status: data.status,
-            completedAt: data.status === undefined ? undefined : data.status === 'completada' ? previous.completedAt ?? new Date() : null,
+        const card = await mongoose.connection.transaction(async session => {
+            await assertCardWritable(cardContext.boardId, cardContext.sourceBacklogId, session);
+            const previous = await this.cardRepository.findById(data.cardId, session);
+            if (!previous) throw new ValidationError('Tarjeta no encontrada');
+            let status = data.status;
+            if (status === undefined && previous.columnId.toString() !== data.columnId) {
+                if (isFinalColumn(destination.name)) {
+                    status = 'completada';
+                } else if (previous.status === 'completada') {
+                    const origin = await this.columnRepository.getColumnContext(previous.columnId.toString(), session);
+                    if (origin && isFinalColumn(origin.name)) status = 'pendiente';
+                }
+            }
+            if (data.subtask) await this.cardRepository.changeSubtask(data.cardId, data.subtask, session);
+            const fields = {
+                description: data.description,
+                title: data.title,
+                assignedTo: data.assignedTo,
+                priority: data.priority,
+                status,
+                completedAt: status === undefined ? undefined : status === 'completada' ? previous.completedAt ?? new Date() : null,
+            };
+            const updated = await this.cardRepository.update(data.cardId, { ...fields, columnId: data.columnId }, session);
+            if (!updated) throw new ValidationError('No se pudo actualizar la tarjeta');
+            if (updated.sourceBacklogId) {
+                await CardPBModel.updateOne({ _id: updated.sourceBacklogId }, {
+                    ...fields,
+                    subtasks: data.subtask ? updated.subtasks : undefined,
+                }, { session });
+            }
+            return updated;
         });
-
-        if(!card){
-            throw new ValidationError('No se ha podido actualizar la card.')
-        }
-
-        const source = await CardModel.findById(data.cardId).select('sourceBacklogId').lean();
-        if (source?.sourceBacklogId) await CardPBModel.findByIdAndUpdate(source.sourceBacklogId, {
-            title: card.title, description: card.description, assignedTo: card.assignedTo?._id ?? null,
-            dueDate: card.dueDate ?? null, priority: card.priority, status: card.status,
-        });
-        const after = CardMapper.toDetailsResponse(card);
-        return{card: after, boardId: cardContext.boardId};
+        return { card: CardMapper.toDetailsResponse(card), boardId: cardContext.boardId };
     }
 
     async delete(id: string, userId: string): Promise<string>{
@@ -132,6 +145,7 @@ export class CardService{
             throw new ValidationError('El usuario no tiene permiso para realizar esta acción');
         }
         
+        await assertCardWritable(cardContext.boardId, cardContext.sourceBacklogId);
         const filesPath = await this.cardRepository.getFilesPathByCardId(id);
 
         const eliminado = await this.cardRepository.delete(id);
@@ -142,7 +156,7 @@ export class CardService{
 
         if(filesPath.length > 0){
 
-        this.supabaseStorageService.deleteMany(filesPath);
+        await this.supabaseStorageService.deleteUnreferencedCardFiles(filesPath);
 
         }
 
@@ -167,16 +181,23 @@ export class CardService{
             throw new ValidationError('El usuario no tiene permiso para realizar esta acción');
         }
 
-        const file = await this.supabaseStorageService.upload({...fileData, path: 'CardsFiles'});
-        const card = await this.cardRepository.addFile(cardId, file);
-        if(!card){
-
-            this.supabaseStorageService.delete(file.path);
-            throw new ValidationError('No se ha podido subir el archivo.')
-
+        await assertCardWritable(cardContext.boardId, cardContext.sourceBacklogId);
+        const file = await this.supabaseStorageService.upload({ ...fileData, path: 'CardsFiles' });
+        try {
+            const card = await mongoose.connection.transaction(async session => {
+                await assertCardWritable(cardContext.boardId, cardContext.sourceBacklogId, session);
+                const updated = await this.cardRepository.addFile(cardId, file, session);
+                if (!updated) throw new ValidationError('No se pudo adjuntar el archivo');
+                if (updated.sourceBacklogId) {
+                    await CardPBModel.updateOne({ _id: updated.sourceBacklogId }, { $push: { files: file } }, { session });
+                }
+                return updated;
+            });
+            return { card: CardMapper.toDetailsResponse(card), boardId: cardContext.boardId };
+        } catch (error) {
+            await this.supabaseStorageService.deleteUnreferencedCardFiles([file.path]);
+            throw error;
         }
-
-        return {card: CardMapper.toDetailsResponse(card), boardId: cardContext.boardId}
     }
 
     async removeFile(data: RemoveCardFileInput, userId: string): Promise<{card: CardDetailsResponse, boardId: string}> {
@@ -196,12 +217,18 @@ export class CardService{
             throw new ValidationError('El usuario no tiene permiso para realizar esta acción');
         }
         
-        const card = await this.cardRepository.removeFile(data);
-        if(!card){
-            throw new ValidationError('No se ha podido eliminar el archivo.')
-        }
-
-        this.supabaseStorageService.delete(data.filePath);
+        const card = await mongoose.connection.transaction(async session => {
+            await assertCardWritable(cardContext.boardId, cardContext.sourceBacklogId, session);
+            const updated = await this.cardRepository.removeFile(data, session);
+            if (!updated) throw new ValidationError('No se pudo retirar el archivo');
+            if (updated.sourceBacklogId) {
+                await CardPBModel.updateOne(
+                    { _id: updated.sourceBacklogId }, { $pull: { files: { path: data.filePath } } }, { session },
+                );
+            }
+            return updated;
+        });
+        await this.supabaseStorageService.deleteUnreferencedCardFiles([data.filePath]);
 
         return {card: CardMapper.toDetailsResponse(card), boardId: cardContext.boardId}
     }

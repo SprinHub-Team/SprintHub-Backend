@@ -1,4 +1,3 @@
-import { z } from 'zod';
 import { mongoIdSchema } from '../utils/idValidator';
 import { Request, Response, NextFunction } from 'express';
 import { SprintService } from '../service/sprintService';
@@ -8,6 +7,8 @@ import {
   moveCardToSprintInputSchema,
   getSprintCardsInputSchema,
   exportToBoardInputSchema,
+  transitionSprintInputSchema,
+  carryoverSprintInputSchema,
 } from '../dtos/input/sprintInputDto';
 export class SprintController{
 
@@ -22,8 +23,21 @@ export class SprintController{
 
     async transition(req: Request, res: Response, next: NextFunction) {
         try {
-            const data = z.object({ status: z.enum(['activo', 'completado']), columnId: mongoIdSchema.optional() }).parse(req.body);
-            res.json(await this.sprintService.transition(mongoIdSchema.parse(req.params.sprintId), data.status, req.user.userId, data.columnId));
+            const data = transitionSprintInputSchema.parse(req.body);
+            res.json(await this.sprintService.transition(mongoIdSchema.parse(req.params.sprintId), data.status, req.user.userId, data.columnId, data.templateId, 'retainPending' in data ? data.retainPending : undefined));
+        } catch (error) { next(error); }
+    }
+
+    async getCarryover(req: Request, res: Response, next: NextFunction) {
+        try {
+            res.json(await this.sprintService.getCarryover(mongoIdSchema.parse(req.params.sprintId), req.user.userId));
+        } catch (error) { next(error); }
+    }
+
+    async carryOverPending(req: Request, res: Response, next: NextFunction) {
+        try {
+            const data = carryoverSprintInputSchema.parse(req.body);
+            res.json(await this.sprintService.carryOverPending(mongoIdSchema.parse(req.params.sprintId), data, req.user.userId));
         } catch (error) { next(error); }
     }
     async create(req: Request, res: Response, next: NextFunction){

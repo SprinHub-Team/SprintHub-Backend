@@ -1,23 +1,12 @@
 import mongoose, { Schema, InferSchemaType } from 'mongoose';
 import { CommentModel } from './Comment';
+import { cardFields } from './cardFields';
 
 const CardSchema = new Schema(
   {
-    title: { type: String, required: true },
-    description: { type: String },
+    ...cardFields,
     columnId: { type: Schema.Types.ObjectId, ref: 'Column', required: true },
-    assignedTo: { type: Schema.Types.ObjectId, ref: 'User' },
-    dueDate: { type: Date },
-    priority: { type: String, enum: ['alta', 'media', 'baja'], default: 'media' },
-    status: { type: String, enum: ['pendiente', 'en_progreso', 'completada'], default: 'pendiente' },
-    completedAt: { type: Date, default: null },
-    subtasks: [{ id: { type: String, required: true }, title: { type: String, required: true }, completed: { type: Boolean, default: false }, _id: false }],
     sourceBacklogId: { type: Schema.Types.ObjectId, ref: 'CardPB' },
-    files: [{
-      path:{ type: String, required: true},
-      fileName: { type: String, required:true},
-      url: { type: String, required: true},
-    }]
   },
   { timestamps: true,
     versionKey: false

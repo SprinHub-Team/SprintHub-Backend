@@ -4,11 +4,12 @@ import { profilePictureUrl } from '../utils/profilePicture';
 
 export class GroupMapper {
 
-  public static toResponse(group: IGroup): GroupResponse {
+  public static toResponse(group: Omit<IGroup, 'members'>): GroupResponse {
     return {
       id: group._id.toString(),
       name: group.name,
       description: group.description || '',
+      projectType: group.projectType ?? 'software',
       profilePicture: group.profilePicture?.url || '',
     };
   }
@@ -16,10 +17,7 @@ export class GroupMapper {
 
   public static toDetailsResponse(group: GroupWithDetailsResponse): GroupDetailsResponse {
     return {
-      id: group._id.toString(),
-      name: group.name,
-      description: group.description || '',
-      profilePicture: group.profilePicture?.url || '',
+      ...GroupMapper.toResponse(group),
       members: (group.members || []).filter(member => member.user).map(member => ({
         id: member.user._id.toString(),
         name: member.user.name,

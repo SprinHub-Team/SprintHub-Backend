@@ -12,6 +12,7 @@ export class SprintMapper {
       endDate: new Date(sprint.endDate).toISOString(),
       status: sprint.status ?? 'planificado',
       groupId: sprint.groupId.toString(),
+      boardId: sprint.boardId?.toString() ?? null,
       createdAt: sprint.createdAt ? new Date(sprint.createdAt).toISOString() : new Date(0).toISOString(),
       updatedAt: sprint.updatedAt ? new Date(sprint.updatedAt).toISOString() : new Date(0).toISOString(),
     };

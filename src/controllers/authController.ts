@@ -1,4 +1,4 @@
-import { Request, Response } from 'express';
+import { Request, Response, NextFunction } from 'express';
 import { AuthService } from '../service/authService';
 import { loginInputSchema, registerInputSchema } from '../dtos/input/authInputDto';
 
@@ -8,7 +8,7 @@ export class AuthController{
   constructor(private readonly authService: AuthService) {}
 
 
-async register(req: Request, res: Response) {
+async register(req: Request, res: Response, next: NextFunction) {
   try {
 
     const file = req.file 
@@ -20,8 +20,8 @@ async register(req: Request, res: Response) {
     await this.authService.register(data);
     res.status(201).json({ message: 'Usuario registrado exitosamente' });
 
-  } catch (error: any) {
-    res.status(error.statusCode || 500).json({ message: error.message || 'Error en el servidor al registrar usuario' });
+  } catch (error: unknown) {
+    next(error);
   }
 }
 

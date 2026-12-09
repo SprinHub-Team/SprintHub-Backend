@@ -1,3 +1,4 @@
+import { assertBoardWritable } from './sprintAccess';
 import { ColumnRepository } from '../repository/columnRepository';
 import { BoardRepository } from '../repository/boardRepository';
 import { IColumn } from '../models/Column';
@@ -36,6 +37,7 @@ export class ColumnService{
             throw new ValidationError('El usuario no tiene permiso para realizar esta acción');
         }
 
+        await assertBoardWritable(data.boardId);
         try{
 
         const column = await this.columnRepository.create(data);
@@ -69,6 +71,7 @@ export class ColumnService{
             throw new ValidationError('El usuario no tiene permiso para realizar esta acción');
         }
 
+        await assertBoardWritable(columnContext.boardId);
         const column = await this.columnRepository.update(data.columnId, data);
 
          if(!column){
@@ -96,6 +99,7 @@ export class ColumnService{
             throw new ValidationError('El usuario no tiene permiso para realizar esta acción');
         };
 
+        await assertBoardWritable(columnContext.boardId);
         const cardsFilesPath =  await this.cardRepository.getCardFilesPathByColumnId(id);
         
         const eliminado =  await this.columnRepository.delete(id);
@@ -106,7 +110,7 @@ export class ColumnService{
 
         if(cardsFilesPath.length > 0){
 
-        this.supabaseStorageService.deleteMany(cardsFilesPath);
+        await this.supabaseStorageService.deleteUnreferencedCardFiles(cardsFilesPath);
         
         }
 

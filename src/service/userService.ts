@@ -1,3 +1,7 @@
+import mongoose from 'mongoose';
+import { disconnectUserSessions } from '../sockets/realtime';
+import type { EmailAddressVerificationService } from './emailAddressVerificationService';
+import type { PasswordVerificationService } from './passwordVerificationService';
 import { UserRepository } from '../repository/userRepository';
 import bcrypt from 'bcrypt';
 import { UserMapper } from '../mappers/userMapper';
@@ -12,7 +16,9 @@ export class UserService {
     private userRepository: UserRepository,
     private groupRepository: GroupRepository,
     private cardRepository: CardRepository,
-    private cloudinaryStorageService: CloudinaryStorageService
+    private cloudinaryStorageService: CloudinaryStorageService,
+    private readonly passwords: PasswordVerificationService,
+    private readonly emailAddresses: EmailAddressVerificationService
   ) {}
 
   async getUserById(id: string): Promise<UserResponse> {
@@ -25,60 +31,56 @@ export class UserService {
     return UserMapper.toResponse(user);
   }
 
+  async requestNewEmailCode(userId: string, email: string, requestId: string, code: string) {
+    const current = await this.userRepository.findById(userId);
+    if (!current) throw new AppError('Usuario no encontrado', 404);
+    if (email === current.email) throw new AppError('Ingresa un correo distinto al actual.', 400);
+    await this.passwords.check(current, 'profile', requestId, code);
+    return this.emailAddresses.request(email, userId);
+  }
+
   async updateUser(data: UpdateUserInput, userId: string): Promise<UserResponse> {
     
-    if(data.email){
-      const userFound = await this.userRepository.findByEmail(data.email);
-      if(userFound && userFound._id.toString() !== userId){
-        throw new AppError('El correo electronico ya esta registrado.', 409);
-      }
+    const current = await this.userRepository.findById(userId);
+    if (!current) throw new AppError('Usuario no encontrado para actualizar', 404);
+    const nextEmail = data.email && data.email !== current.email ? data.email : undefined;
+    const proof = data.password || nextEmail
+      ? await this.passwords.check(current, 'profile', data.requestId, data.code) : null;
+    const emailProof = nextEmail ? await this.emailAddresses.check(nextEmail, data.emailRequestId, data.emailCode, userId) : null;
+    if (nextEmail && await this.userRepository.findByEmail(nextEmail)) {
+      throw new AppError('El correo electrónico ya está registrado.', 409);
     }
-
-    if (data.password) {
-      data.password = await bcrypt.hash(data.password, 10);
-    }
-
-    
-
-    let profilePicture = undefined;
-    let currentFilePath: string | undefined | null = undefined;
-
-    if (data.profilePicture) {
-
-      const currentUser = await this.userRepository.findById(userId);
-      if (!currentUser) {
-        throw new AppError('El usuario que se intenta actualizar no existe.', 404);
-      }
-      
-      currentFilePath = currentUser.profilePicture?.path;
-      
-      profilePicture = await this.cloudinaryStorageService.upload({...data.profilePicture, path: 'UserImage'});
-
-    }
-
+    const passwordHash = data.password ? await bcrypt.hash(data.password, 10) : undefined;
+    const profilePicture = data.profilePicture
+      ? await this.cloudinaryStorageService.upload({ ...data.profilePicture, path: 'UserImage' }) : undefined;
     const updatePayload = {
-      name: data.name,
-      email: data.email,
-      document: data.document,
-      passwordHash: data.password,
-      ...(profilePicture && { profilePicture })
+      name: data.name, email: nextEmail, document: data.document, passwordHash, profilePicture,
     };
 
-    const user = await this.userRepository.update(userId, updatePayload);
-      
-    if (!user) {
-
-      if (profilePicture) {
-        await this.cloudinaryStorageService.delete(profilePicture.path);
+    let user;
+    try {
+      if (proof && emailProof) {
+        user = await mongoose.connection.transaction(async session => {
+          await this.emailAddresses.consume(emailProof, session);
+          return this.passwords.apply(proof, updatePayload, session);
+        });
+        disconnectUserSessions(userId);
+      } else {
+        user = proof ? await this.passwords.apply(proof, updatePayload)
+          : await this.userRepository.update(userId, updatePayload);
       }
-      throw new AppError('Usuario no encontrado para actualizar', 404);
-
+      if (!user) throw new AppError('Usuario no encontrado para actualizar', 404);
+    } catch (error) {
+      if (profilePicture) await this.cloudinaryStorageService.delete(profilePicture.path).catch(console.error);
+      if ((error as { code?: number })?.code === 11000) {
+        throw new AppError('El correo o documento ya está registrado.', 409);
+      }
+      throw error;
     }
 
-    if (currentFilePath) {
-      await this.cloudinaryStorageService.delete(currentFilePath);
+    if (profilePicture && current.profilePicture?.path) {
+      await this.cloudinaryStorageService.delete(current.profilePicture.path).catch(console.error);
     }
-
     return UserMapper.toResponse(user);
   }
 

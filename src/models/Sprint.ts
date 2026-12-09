@@ -11,7 +11,14 @@ const SprintSchema = new Schema(
         enum: ['planificado', 'activo', 'completado'],
         default: 'planificado'
     },
-    groupId: { type: Schema.Types.ObjectId, ref: 'Group', required: true }
+    groupId: { type: Schema.Types.ObjectId, ref: 'Group', required: true },
+    boardId: { type: Schema.Types.ObjectId, ref: 'Board' },
+    carryover: {
+      type: new Schema({
+        sprintId: { type: Schema.Types.ObjectId, ref: 'Sprint', required: true },
+        count: { type: Number, required: true },
+      }, { _id: false }),
+    },
   },
   {
     timestamps: true,
@@ -21,6 +28,9 @@ const SprintSchema = new Schema(
 
 // Enforce the single-active-sprint rule even when requests arrive concurrently.
 SprintSchema.index({ groupId: 1 }, { unique: true, partialFilterExpression: { status: 'activo' } });
+
+SprintSchema.index({ status: 1, endDate: 1 });
+SprintSchema.index({ boardId: 1, endDate: 1 });
 
 export type ISprint = InferSchemaType<typeof SprintSchema> & {
   _id: moongose.Types.ObjectId;

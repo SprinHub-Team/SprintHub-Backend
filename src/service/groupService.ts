@@ -1,3 +1,4 @@
+import { profilePictureUrl } from '../utils/profilePicture';
 import { GroupRepository } from '../repository/groupRepository';
 import { UserRepository } from '../repository/userRepository';
 import AppError from '../errors/AppError';
@@ -6,13 +7,17 @@ import { GroupMapper } from '../mappers/groupMapper';
 import { AddGroupMemberInput, CreateGroupInput, RemoveGroupMemberInput, UpdateGroupInput, UpdateGroupMemberRoleInput } from '../dtos/input/groupInputDto';
 import CloudinaryStorageService from './storage/cloudinaryStorageService';
 import { BoardRepository } from '../repository/boardRepository';
+import type { CardPBRepository } from '../repository/cardPBRepository';
+import type SupabaseStorageService from './storage/supabaseStorageService';
 
 export class GroupService {
   constructor(
     private readonly groupRepository: GroupRepository,
     private readonly userRepository: UserRepository,
     private readonly boardRepository: BoardRepository,
-    private readonly cloudinaryService: CloudinaryStorageService
+    private readonly cloudinaryService: CloudinaryStorageService,
+    private readonly cardPBRepository: CardPBRepository,
+    private readonly supabaseStorageService: SupabaseStorageService
   ) {}
 
     async getGroupsForUser(userId: string): Promise<GroupDetailsResponse[]> {
@@ -55,7 +60,12 @@ export class GroupService {
 
     try{
       
-      const group = await this.groupRepository.create({name: data.name, description: data.description, ...(profilePicture && {profilePicture}) }, userId);
+      const group = await this.groupRepository.create({
+        name: data.name,
+        description: data.description,
+        projectType: data.projectType,
+        ...(profilePicture && { profilePicture }),
+      }, userId);
       return GroupMapper.toResponse(group);
 
     }catch(error: unknown){
@@ -130,7 +140,10 @@ export class GroupService {
     const currentGroup = await this.groupRepository.findById(groupId);
     const currentPhotoPath = currentGroup?.profilePicture?.path;
 
-    const cardsFilePaths = await this.boardRepository.getCardFilesPathByGroupId(groupId);
+    const [boardFiles, backlogFiles] = await Promise.all([
+      this.boardRepository.getCardFilesPathByGroupId(groupId),
+      this.cardPBRepository.getFilePathsByGroupId(groupId),
+    ]);
 
     const isDeleted = await this.groupRepository.delete(groupId);
 
@@ -138,13 +151,27 @@ export class GroupService {
       throw new AppError('No se ha podido eliminar el grupo', 400);
     }
 
-    if(cardsFilePaths.length > 1)
-    await this.cloudinaryService.deleteMany(cardsFilePaths);
+    await this.supabaseStorageService.deleteUnreferencedCardFiles([...boardFiles, ...backlogFiles]);
 
     if(currentPhotoPath){
       await this.cloudinaryService.delete(currentPhotoPath);
     }
 
+  }
+
+  async searchMemberCandidates(groupId: string, query: string, userId: string) {
+    if (!(await this.groupRepository.isMemberAndRoleValid(groupId, userId, ['admin']))) {
+      throw new AppError('Solo un administrador del grupo puede buscar miembros', 403);
+    }
+    const group = await this.groupRepository.findById(groupId);
+    if (!group) throw new AppError('Grupo no encontrado', 404);
+    const candidates = await this.userRepository.findCandidates(
+      query, group.members.flatMap(member => member.user ? [member.user._id.toString()] : []),
+    );
+    return candidates.map(user => ({
+      id: user._id.toString(), name: user.name, email: user.email,
+      profilePicture: profilePictureUrl(user.profilePicture),
+    }));
   }
 
   async addMember(data: AddGroupMemberInput, userId: string): Promise<GroupDetailsResponse> {
