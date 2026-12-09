@@ -13,10 +13,12 @@ export type GroupResponse = {
   name: string;
   description: string;
   projectType: IGroup['projectType'];
+  githubEnabled: boolean;
   profilePicture: string;
 };
 
 export type GroupDetailsResponse = GroupResponse & {
+  pendingInvitations?: { id: string; email: string; role: 'admin' | 'collaborator'; status: false }[];
   members: {
     id: string;
     name: string;

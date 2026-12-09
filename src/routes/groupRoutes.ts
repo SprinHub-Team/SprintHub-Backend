@@ -9,6 +9,7 @@ const groupController = controllers.group;
 
 const router = Router();
 
+router.post('/:groupId/invitations/respond', requestLimit(30, 15 * 60_000), groupController.respondToInvitation.bind(groupController));
 router.use(requireAuth);
 
 router.post('/', uploadToCloudinary.single('file'),groupController.createGroup.bind(groupController));
@@ -23,7 +24,7 @@ router.get('/:id/github/commits/:sha', requestLimit(90, 60_000), groupController
 router.put('/:id/github', requestLimit(12, 60_000), groupController.linkGitHub.bind(groupController));
 router.delete('/:id/github', groupController.unlinkGitHub.bind(groupController));
 router.get('/:groupId/members/candidates', requestLimit(90, 60_000), groupController.searchMemberCandidates.bind(groupController));
-router.post('/:groupId/members', groupController.addMember.bind(groupController));
+router.post('/:groupId/members', requestLimit(15, 15 * 60_000), groupController.inviteMember.bind(groupController));
 router.put('/:id/members/:userId', groupController.updateMemberRole.bind(groupController));
 router.delete('/:id/members/:userId', groupController.removeMember.bind(groupController));
 

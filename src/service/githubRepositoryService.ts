@@ -103,7 +103,8 @@ export class GitHubRepositoryService {
   }
 
   async link(groupId: string, userId: string, repository: string) {
-    if (!(await this.groups.isMemberAndRoleValid(groupId, userId, ['admin']))) {
+    if (!(await this.groups.isMemberAndRoleValid(groupId, userId, ['admin'])) ||
+      !(await this.groups.readGitHubRepository(groupId, userId))) {
       throw new AppError('Solo un administrador puede vincular un repositorio.', 403);
     }
     const metrics = await this.loadMetrics(repository);

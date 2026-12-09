@@ -52,7 +52,7 @@ API REST para manejo de servidor **SprintHub** — plataforma de gestión de pro
 | CORS | cors | ^2.8.6 | Cross-origin requests |
 | Auth adicional | @supabase/supabase-js | ^2.116.0 | Integración con Supabase |
 | Variables | dotenv | ^17.4.2 | Carga de .env |
-| Dev tooling | tsx + ts-node-dev + typescript | ^4.23 / ^2.0 / ^7.0 | Hot reload + build |
+| Dev tooling | tsx + typescript | ^4.23 / ^7.0 | Hot reload + build |
 
 ---
 

@@ -3,7 +3,7 @@ import { Request, Response, NextFunction } from 'express';
 import { GroupService } from '../service/groupService';
 import { githubCommitInput, githubHistoryInput, githubPageInput, githubRepositoryInput, type GitHubRepositoryService } from '../service/githubRepositoryService';
 import { mongoIdSchema } from '../utils/idValidator';
-import { addGroupMemberInputSchema, createGroupInputSchema, removeGroupMemberInputSchema, updateGroupInputSchema, updateGroupMemberRoleInputSchema } from '../dtos/input/groupInputDto';
+import { addGroupMemberInputSchema, createGroupInputSchema, removeGroupMemberInputSchema, respondToGroupInvitationSchema, updateGroupInputSchema, updateGroupMemberRoleInputSchema } from '../dtos/input/groupInputDto';
 
 export class GroupController {
   constructor(
@@ -177,7 +177,7 @@ export class GroupController {
     } catch (error) { next(error); }
   }
 
-  async addMember(
+  async inviteMember(
     req: Request,
     res: Response,
     next: NextFunction,
@@ -189,11 +189,21 @@ export class GroupController {
       const groupId = mongoIdSchema.parse(req.params.groupId);
       const data = addGroupMemberInputSchema.parse({...req.body, groupId});
 
-      const group = await this.groupService.addMember(data, userId);
+      const group = await this.groupService.inviteMember(data, userId);
 
-      return res.status(200).json({
+      return res.status(201).json({
         data: group,
       });
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async respondToInvitation(req: Request, res: Response, next: NextFunction) {
+    try {
+      const groupId = mongoIdSchema.parse(req.params.groupId);
+      const data = respondToGroupInvitationSchema.parse(req.body);
+      res.json({ data: await this.groupService.respondToInvitation(groupId, data) });
     } catch (error) {
       next(error);
     }

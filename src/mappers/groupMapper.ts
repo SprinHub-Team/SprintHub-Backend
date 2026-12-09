@@ -10,14 +10,21 @@ export class GroupMapper {
       name: group.name,
       description: group.description || '',
       projectType: group.projectType ?? 'software',
+      githubEnabled: group.projectType === 'software',
       profilePicture: group.profilePicture?.url || '',
     };
   }
 
 
-  public static toDetailsResponse(group: GroupWithDetailsResponse): GroupDetailsResponse {
+  public static toDetailsResponse(group: GroupWithDetailsResponse, viewerId?: string): GroupDetailsResponse {
+    const canManageMembers = group.members.some(member => member.role === 'admin' && member.user?._id.toString() === viewerId);
     return {
       ...GroupMapper.toResponse(group),
+      ...(canManageMembers && {
+        pendingInvitations: (group.invitations ?? [])
+          .filter(invitation => !invitation.resolvedAt && invitation.expiresAt.getTime() > Date.now())
+          .map(invitation => ({ id: invitation._id.toString(), email: invitation.email, role: invitation.role, status: false as const })),
+      }),
       members: (group.members || []).filter(member => member.user).map(member => ({
         id: member.user._id.toString(),
         name: member.user.name,

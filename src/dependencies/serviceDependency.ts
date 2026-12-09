@@ -31,7 +31,7 @@ export const services = {
   supabase,
   cloudinary,
   user: new UserService(r.user,r.group, r.card,cloudinary,passwords,emailAddresses),
-  group: new GroupService(r.group, r.user, r.board, cloudinary, r.cardPb, supabase),
+  group: new GroupService(r.group, r.user, r.board, cloudinary, r.cardPb, supabase, passwordEmail),
   github: new GitHubRepositoryService(r.group),
   board: new BoardService(r.board, r.group, r.column, supabase),
   column: new ColumnService(r.column, r.board, r.card, r.group, supabase),

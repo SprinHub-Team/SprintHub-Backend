@@ -1,4 +1,3 @@
-import { randomUUID } from 'node:crypto';
 import { createEmailCode, emailCodeAttempts, emailCodeCooldown, emailCodeDigest, emailCodeLifetime } from '../utils/emailCode';
 import bcrypt from 'bcrypt';
 import { disconnectUserSessions } from '../sockets/realtime';
@@ -32,23 +31,16 @@ export class PasswordVerificationService {
         expiresAt: new Date(now + emailCodeLifetime), remainingAttempts: emailCodeAttempts,
       },
     } });
-    if (!result.modifiedCount) {
-      if (purpose === 'profile') throw new AppError('Espera un minuto para solicitar otro código.', 429);
-      return { requestId };
-    }
+    if (!result.modifiedCount) throw new AppError('Espera un minuto para solicitar otro código.', 429);
 
-    const deliver = async () => {
-      try {
-        await this.mail.send(account.email, code, requestId);
-      } catch {
-        await UserModel.updateOne({ _id: account._id, 'passwordChallenge.requestId': requestId }, {
-          $unset: { passwordChallenge: 1, passwordChallengeRequestedAt: 1 },
-        });
-        if (purpose === 'profile') throw new AppError('No se pudo enviar el código. Inténtalo de nuevo.', 503);
-      }
-    };
-    if (purpose === 'profile') await deliver();
-    else void deliver().catch(() => console.error('No se pudo registrar el resultado del correo de recuperación.'));
+    try {
+      await this.mail.send(account.email, code, requestId);
+    } catch (error) {
+      await UserModel.updateOne({ _id: account._id, 'passwordChallenge.requestId': requestId }, {
+        $unset: { passwordChallenge: 1, passwordChallengeRequestedAt: 1 },
+      });
+      throw error;
+    }
     return { requestId };
   }
 
@@ -60,9 +52,10 @@ export class PasswordVerificationService {
   }
 
   async requestRecovery(email: string) {
-    this.mail.assertConfigured();
     const account = await this.users.findByEmail(email);
-    return account ? this.issue(account, 'recovery') : { requestId: randomUUID() };
+    if (!account) throw new AppError('Ese correo no está registrado en SprintHub.', 404);
+    this.mail.assertConfigured();
+    return this.issue(account, 'recovery');
   }
 
   async check(account: Account, purpose: PasswordChallengePurpose, requestId?: string, code?: string) {

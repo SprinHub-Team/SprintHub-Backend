@@ -9,6 +9,15 @@ import CloudinaryStorageService from './storage/cloudinaryStorageService';
 import { BoardRepository } from '../repository/boardRepository';
 import type { CardPBRepository } from '../repository/cardPBRepository';
 import type SupabaseStorageService from './storage/supabaseStorageService';
+import { createHash, randomBytes } from 'node:crypto';
+import { Types } from 'mongoose';
+import type { GroupInvitation } from '../models/Group';
+import type { RespondToGroupInvitationInput } from '../dtos/input/groupInputDto';
+import type { PasswordEmailService } from './passwordEmailService';
+import { groupInvitationEmail } from '../utils/groupInvitationEmail';
+
+const invitationLifetime = 7 * 24 * 60 * 60 * 1000;
+const hashInvitationToken = (token: string) => createHash('sha256').update(token).digest('hex');
 
 export class GroupService {
   constructor(
@@ -17,7 +26,8 @@ export class GroupService {
     private readonly boardRepository: BoardRepository,
     private readonly cloudinaryService: CloudinaryStorageService,
     private readonly cardPBRepository: CardPBRepository,
-    private readonly supabaseStorageService: SupabaseStorageService
+    private readonly supabaseStorageService: SupabaseStorageService,
+    private readonly mail: PasswordEmailService,
   ) {}
 
     async getGroupsForUser(userId: string): Promise<GroupDetailsResponse[]> {
@@ -27,7 +37,7 @@ export class GroupService {
 
     const groups = await this.groupRepository.findByUserId(userId);
       
-    return groups.map(group => GroupMapper.toDetailsResponse(group));
+    return groups.map(group => GroupMapper.toDetailsResponse(group, userId));
 
   }
 
@@ -46,7 +56,7 @@ export class GroupService {
     const group = await this.groupRepository.findById(groupId);
     if (!group) throw new AppError('El grupo buscado no existe', 404);
 
-    return GroupMapper.toDetailsResponse(group);
+    return GroupMapper.toDetailsResponse(group, userId);
 
   }
 
@@ -121,7 +131,7 @@ export class GroupService {
       });
     }
 
-    return GroupMapper.toDetailsResponse(group);
+    return GroupMapper.toDetailsResponse(group, userId);
   }
 
 
@@ -174,7 +184,7 @@ export class GroupService {
     }));
   }
 
-  async addMember(data: AddGroupMemberInput, userId: string): Promise<GroupDetailsResponse> {
+  async inviteMember(data: AddGroupMemberInput, userId: string): Promise<GroupDetailsResponse> {
 
     const hasPermission = await this.groupRepository.isMemberAndRoleValid(
       data.groupId,
@@ -196,14 +206,52 @@ export class GroupService {
     if (alreadyMember)
       throw new AppError('El usuario ya pertenece al grupo', 409);
 
-    const group = await this.groupRepository.addMember(data.groupId, user._id.toString(), data.role);
+    const group = await this.groupRepository.findById(data.groupId);
+    if (!group) throw new AppError('Grupo no encontrado', 404);
 
-    if(!group){
-      throw new AppError('No se ha podido añadir el miembro al grupo o el grupo no existe', 404);
+    const token = randomBytes(32).toString('hex');
+    const invitation: GroupInvitation = {
+      _id: new Types.ObjectId(),
+      user: user._id,
+      email: user.email,
+      role: data.role,
+      invitedBy: new Types.ObjectId(userId),
+      secretHash: hashInvitationToken(token),
+      status: false,
+      expiresAt: new Date(Date.now() + invitationLifetime),
+    };
+    const message = groupInvitationEmail(data.groupId, group.name, invitation, token);
+    if (!(await this.groupRepository.createInvitation(data.groupId, invitation))) {
+      throw new AppError('No se pudo crear la invitación. Es posible que ya esté pendiente o que la persona pertenezca al grupo.', 409);
+    }
+    try {
+      await this.mail.sendMessage(message);
+    } catch (error) {
+      await this.groupRepository.discardInvitation(data.groupId, invitation);
+      throw error;
+    }
+    return this.getGroupById(data.groupId, userId);
+  }
+
+  async respondToInvitation(groupId: string, data: RespondToGroupInvitationInput) {
+    const [id, email] = data.invitation;
+    const invitation = await this.groupRepository.findInvitation(groupId, id, email, hashInvitationToken(data.token));
+    if (!invitation) throw new AppError('La invitación no es válida o ya venció.', 404);
+    if (invitation.resolvedAt) {
+      if (invitation.status === data.accept) return { accepted: invitation.status };
+      throw new AppError('Esta invitación ya fue respondida.', 409);
     }
 
-    return GroupMapper.toDetailsResponse(group);
-
+    if (data.accept) {
+      const account = await this.userRepository.findByEmail(email);
+      if (!account || !account._id.equals(invitation.user)) {
+        throw new AppError('El correo ya no está asociado a la cuenta invitada.', 409);
+      }
+    }
+    if (!(await this.groupRepository.resolveInvitation(groupId, invitation, data.accept))) {
+      throw new AppError('La invitación ya fue respondida o dejó de estar disponible.', 409);
+    }
+    return { accepted: data.accept };
   }
 
   async removeMember(data: RemoveGroupMemberInput, userId: string): Promise<GroupDetailsResponse> {
@@ -227,7 +275,7 @@ export class GroupService {
       throw new AppError('No se ha podido remover el miembro del grupo o el grupo no existe', 404);
     }
 
-    return GroupMapper.toDetailsResponse(group);
+    return GroupMapper.toDetailsResponse(group, userId);
   }
 
   async updateMemberRole(data: UpdateGroupMemberRoleInput, userId: string): Promise<GroupDetailsResponse> {
@@ -251,7 +299,7 @@ export class GroupService {
       throw new AppError('No se ha podido actualizar el miembro del grupo o el grupo no existe', 404);
     }
 
-    return GroupMapper.toDetailsResponse(group);
+    return GroupMapper.toDetailsResponse(group, userId);
 
   }
 

@@ -12,6 +12,7 @@ try {
     mongodburi: process.env.MONGODB_URI,
     jwtsecret: process.env.JWT_SECRET,
     corsOrigin: process.env.CORS_ORIGIN,
+    frontendUrl: process.env.FRONTEND_URL || undefined,
     serverUrl: process.env.SERVER_URL,
     supabaseUrl: process.env.SUPABASE_URL,
     supabaseKey: process.env.SUPABASE_SECRET_KEY,

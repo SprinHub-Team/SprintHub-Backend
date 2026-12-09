@@ -26,6 +26,13 @@ export const addGroupMemberInputSchema = z.object({
 });
 export type AddGroupMemberInput = z.infer<typeof addGroupMemberInputSchema>;
 
+export const respondToGroupInvitationSchema = z.object({
+  invitation: z.tuple([mongoIdSchema, z.email(), z.literal(false)]),
+  token: z.string().regex(/^[a-f0-9]{64}$/),
+  accept: z.boolean(),
+});
+export type RespondToGroupInvitationInput = z.infer<typeof respondToGroupInvitationSchema>;
+
 export const removeGroupMemberInputSchema = z.object({
   groupId: mongoIdSchema,
   userId: mongoIdSchema,

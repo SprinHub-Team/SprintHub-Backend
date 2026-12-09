@@ -5,6 +5,7 @@ export const envSchema = z.object({
   mongodburi: z.string().min(1, { error: 'MONGODB_URI es requerida' }),
   jwtsecret: z.string().min(1, { error: 'JWT_SECRET es requerido' }),
   corsOrigin: z.string().min(1, { error: 'CORS_ORIGIN es requerido' }),
+  frontendUrl: z.url({ protocol: /^https?$/ }).optional(),
   serverUrl: z.string().min(1, { error: 'SERVER_URL es requerida' }),
   supabaseUrl: z.string().min(1, { error: 'SUPABASE_URL es requerida' }),
   supabaseKey: z.string().min(1, { error: 'SUPABASE_SECRET_KEY es requerida' }),
