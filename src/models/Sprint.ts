@@ -13,12 +13,15 @@ const SprintSchema = new Schema(
     },
     groupId: { type: Schema.Types.ObjectId, ref: 'Group', required: true },
     boardId: { type: Schema.Types.ObjectId, ref: 'Board' },
+<<<<<<< HEAD
     carryover: {
       type: new Schema({
         sprintId: { type: Schema.Types.ObjectId, ref: 'Sprint', required: true },
         count: { type: Number, required: true },
       }, { _id: false }),
     },
+=======
+>>>>>>> 1209a72771acb3228d76e7bbd3a6b29e91dc51f0
   },
   {
     timestamps: true,

@@ -1,4 +1,7 @@
+<<<<<<< HEAD
 import { assertBoardWritable, assertSprintDeadline, closeExpiredSprints, frozenBacklogCards } from './sprintAccess';
+=======
+>>>>>>> 1209a72771acb3228d76e7bbd3a6b29e91dc51f0
 import mongoose, { type ClientSession } from 'mongoose';
 import { CardModel } from '../models/Card';
 import { SprintModel } from '../models/Sprint';
@@ -33,9 +36,13 @@ export class CardPBService {
     if (!sprintId) return null;
     const sprint = await SprintModel.findById(sprintId).session(session ?? null);
     if (!sprint || sprint.groupId.toString() !== groupId) throw new AppError('El sprint no pertenece al grupo', 404);
+<<<<<<< HEAD
     assertSprintDeadline(sprint);
     if (sprint.status === 'completado') throw new AppError('El sprint ya está cerrado', 409);
     if (sprint.boardId) await assertBoardWritable(sprint.boardId.toString(), session);
+=======
+    if (sprint.status === 'completado') throw new AppError('El sprint ya está cerrado', 409);
+>>>>>>> 1209a72771acb3228d76e7bbd3a6b29e91dc51f0
     return sprint;
   }
 
@@ -44,7 +51,10 @@ export class CardPBService {
     if (!card) throw new AppError('Tarjeta no encontrada', 404);
     await this.authorize(card.groupId.toString(), userId);
     await this.openSprint(card.groupId.toString(), card.sprintId?.toString(), session);
+<<<<<<< HEAD
     if ((await frozenBacklogCards([id], session)).has(id)) throw new AppError('El tablero del sprint es de solo lectura', 409);
+=======
+>>>>>>> 1209a72771acb3228d76e7bbd3a6b29e91dc51f0
     return card;
   }
 
@@ -69,7 +79,10 @@ export class CardPBService {
 
   async getPlanning(groupId: string, userId: string) {
     await this.authorize(groupId, userId);
+<<<<<<< HEAD
     await closeExpiredSprints(groupId);
+=======
+>>>>>>> 1209a72771acb3228d76e7bbd3a6b29e91dc51f0
     return this.cardPBRepository.planning(groupId);
   }
 
@@ -83,8 +96,12 @@ export class CardPBService {
     if (existing.size !== ids.length || ids.some(id => !existing.has(id))) {
       throw new AppError('El backlog cambió. Actualiza la vista antes de reordenar', 409);
     }
+<<<<<<< HEAD
     const frozen = await frozenBacklogCards(ids);
     await this.cardPBRepository.reorder(groupId, sprintId, ids, frozen);
+=======
+    await this.cardPBRepository.reorder(groupId, sprintId, ids);
+>>>>>>> 1209a72771acb3228d76e7bbd3a6b29e91dc51f0
   }
 
   async create(data: CreateCardPbInput, userId: string): Promise<CardPbResponse> {
@@ -155,7 +172,10 @@ export class CardPBService {
     const card = await this.cardPBRepository.findById(id);
     if (!card) throw new AppError('Tarjeta no encontrada', 404);
     await this.authorize(card.groupId.toString(), userId, true);
+<<<<<<< HEAD
     await this.openSprint(card.groupId.toString(), card.sprintId?.toString());
+=======
+>>>>>>> 1209a72771acb3228d76e7bbd3a6b29e91dc51f0
     if (await CardModel.exists({ sourceBacklogId: id })) {
       throw new AppError('Elimina primero la tarjeta vinculada del tablero', 409);
     }

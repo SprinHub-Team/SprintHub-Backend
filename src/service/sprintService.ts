@@ -1,8 +1,11 @@
 import { assertBoardWritable, assertSprintDeadline, boardSprint, boardSprintDeadline, closeExpiredSprints } from './sprintAccess';
 import { CardModel } from "../models/Card";
+<<<<<<< HEAD
 import { CardPBModel } from '../models/CardPB';
 import { ColumnModel } from '../models/Column';
 import { orderBoardColumns } from '../utils/templates';
+=======
+>>>>>>> 1209a72771acb3228d76e7bbd3a6b29e91dc51f0
 import mongoose, { type ClientSession } from "mongoose";
 import { BoardRepository } from '../repository/boardRepository';
 import type { ISprint } from '../models/Sprint';
@@ -142,9 +145,18 @@ export class SprintService {
         403,
       );
     }
+<<<<<<< HEAD
     const origin = cardPb.sprintId ? await this.sprintRepository.findById(cardPb.sprintId.toString()) : null;
     assertSprintDeadline(origin);
     if (origin?.status === 'completado') throw new AppError('El sprint de origen ya está cerrado', 409);
+=======
+    if (
+      cardPb.sprintId &&
+      (await this.sprintRepository.findById(cardPb.sprintId.toString()))
+        ?.status === "completado"
+    )
+      throw new AppError("El sprint de origen ya está cerrado", 409);
+>>>>>>> 1209a72771acb3228d76e7bbd3a6b29e91dc51f0
     const sprint = data.sprintId ? await this.sprintRepository.findById(data.sprintId) : null;
     if (data.sprintId) {
       if (!sprint) throw new AppError("El sprint destino no existe", 404);
@@ -159,17 +171,23 @@ export class SprintService {
       }
     }
     const result = await mongoose.connection.transaction(async session => {
+<<<<<<< HEAD
       assertSprintDeadline(origin);
       assertSprintDeadline(sprint);
       if (origin?.boardId) await assertBoardWritable(origin.boardId.toString(), session);
       if (sprint?.boardId) await assertBoardWritable(sprint.boardId.toString(), session);
+=======
+>>>>>>> 1209a72771acb3228d76e7bbd3a6b29e91dc51f0
       const updatedCard = await this.cardPBRepository.updateSprint(data.cardId, data.sprintId, sprint, session);
       if (!updatedCard) throw new AppError('Tarjeta no encontrada', 404);
       const linked = await CardModel.findOne({ sourceBacklogId: data.cardId }).session(session);
       if (!linked) return { updatedCard, link: null };
       const context = await this.columnRepository.getColumnContext(linked.columnId.toString(), session);
       if (!context) throw new AppError('El tablero de la tarjeta vinculada ya no existe', 409);
+<<<<<<< HEAD
       await assertBoardWritable(context.boardId, session);
+=======
+>>>>>>> 1209a72771acb3228d76e7bbd3a6b29e91dc51f0
       await linked.set(boardCardDates(context, sprint)).save({ session });
       return {
         updatedCard: { ...updatedCard, files: linked.files, subtasks: linked.subtasks, completedAt: linked.completedAt },
@@ -235,7 +253,10 @@ export class SprintService {
       const current = await this.cardPBRepository.findById(data.cardId, session);
       if (!current) throw new AppError('Tarjeta no encontrada', 404);
       const currentSprint = current.sprintId ? await this.sprintRepository.findById(current.sprintId.toString(), session) : null;
+<<<<<<< HEAD
       assertSprintDeadline(currentSprint);
+=======
+>>>>>>> 1209a72771acb3228d76e7bbd3a6b29e91dc51f0
       if (currentSprint?.status === 'completado') throw new AppError('El sprint ya está cerrado', 409);
       return this.linkCard(current, columnContext, data.columnId, currentSprint, session);
     }).catch(error => {
@@ -254,8 +275,11 @@ export class SprintService {
     sprint: ISprint | null,
     session: ClientSession,
   ) {
+<<<<<<< HEAD
     assertSprintDeadline(sprint);
     await assertBoardWritable(board.boardId, session);
+=======
+>>>>>>> 1209a72771acb3228d76e7bbd3a6b29e91dc51f0
     const dates = boardCardDates(board, sprint);
     const existing = await CardModel.findOne({ sourceBacklogId: card._id }).session(session);
     if (existing) {
@@ -290,6 +314,7 @@ export class SprintService {
     return response;
   }
 
+<<<<<<< HEAD
   private async carryoverSource(id: string, userId: string) {
     const sprint = await this.sprintRepository.findById(id);
     if (!sprint) throw new AppError('Sprint no encontrado', 404);
@@ -392,12 +417,16 @@ export class SprintService {
   }
 
   async transition(id: string, status: 'activo' | 'completado', userId: string, columnId?: string, templateId?: string, retainPending?: boolean) {
+=======
+  async transition(id: string, status: 'activo' | 'completado', userId: string, columnId?: string, templateId?: string) {
+>>>>>>> 1209a72771acb3228d76e7bbd3a6b29e91dc51f0
     const previous = await this.sprintRepository.findById(id);
     if (!previous) throw new AppError('Sprint no encontrado', 404);
     const groupId = previous.groupId.toString();
     if (!(await this.groupRepository.isMemberAndRoleValid(groupId, userId, ['admin', 'collaborator'], { softwareOnly: true }))) {
       throw new AppError('Sin acceso al grupo', 403);
     }
+<<<<<<< HEAD
     await closeExpiredSprints(groupId);
     const result = await mongoose.connection.transaction(async session => {
       const sprint = await this.sprintRepository.findById(id, session);
@@ -411,6 +440,17 @@ export class SprintService {
         const updated = await this.sprintRepository.update(id, { status }, session);
         if (!updated) throw new AppError('Sprint no encontrado', 404);
         return { sprint: updated, boardId: sprint.boardId?.toString() ?? null, links: [] };
+=======
+    const result = await mongoose.connection.transaction(async session => {
+      const sprint = await this.sprintRepository.findById(id, session);
+      if (!sprint) throw new AppError('Sprint no encontrado', 404);
+      if (status === 'completado') {
+        if (sprint.status !== 'activo') throw new AppError('Solo puedes completar un sprint activo', 409);
+        await this.cardPBRepository.returnSprintIssuesToBacklog(groupId, id, session, true);
+        const updated = await this.sprintRepository.update(id, { status }, session);
+        if (!updated) throw new AppError('Sprint no encontrado', 404);
+        return { sprint: updated, boardId: null, links: [] };
+>>>>>>> 1209a72771acb3228d76e7bbd3a6b29e91dc51f0
       }
 
       if (sprint.status !== 'planificado') throw new AppError('Solo puedes iniciar un sprint planificado', 409);
@@ -424,10 +464,13 @@ export class SprintService {
       if (columnId) {
         destination = await this.columnRepository.getColumnContext(columnId, session);
         if (!destination || destination.groupId !== groupId) throw new AppError('Destino inválido', 400);
+<<<<<<< HEAD
         const priorDeadline = await boardSprintDeadline(destination.boardId, session);
         if (priorDeadline && priorDeadline < sprint.endDate) {
           throw new AppError('El tablero quedará en solo lectura antes de que termine este sprint.', 409);
         }
+=======
+>>>>>>> 1209a72771acb3228d76e7bbd3a6b29e91dc51f0
         destinationColumnId = columnId;
       } else {
         const board = await this.boardRepository.createWithTemplate({
@@ -451,11 +494,14 @@ export class SprintService {
 
     if (result.boardId) {
       const boardId = result.boardId;
+<<<<<<< HEAD
       const sprint = await boardSprint(boardId);
       getIo().to('board:' + boardId).emit('board:sprintDeadline', {
         boardId, sprintEndDate: sprint?.endDate.toISOString() ?? null,
         sprintId: sprint?._id.toString() ?? null, sprintCompleted: sprint?.status === 'completado',
       });
+=======
+>>>>>>> 1209a72771acb3228d76e7bbd3a6b29e91dc51f0
       await Promise.all(result.links.map(link => this.publishCard(link.id, boardId, link.created)));
     }
     return SprintMapper.toResponse(result.sprint);

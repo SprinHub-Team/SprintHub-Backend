@@ -8,7 +8,10 @@ import {
   getSprintCardsInputSchema,
   exportToBoardInputSchema,
   transitionSprintInputSchema,
+<<<<<<< HEAD
   carryoverSprintInputSchema,
+=======
+>>>>>>> 1209a72771acb3228d76e7bbd3a6b29e91dc51f0
 } from '../dtos/input/sprintInputDto';
 export class SprintController{
 
@@ -24,6 +27,7 @@ export class SprintController{
     async transition(req: Request, res: Response, next: NextFunction) {
         try {
             const data = transitionSprintInputSchema.parse(req.body);
+<<<<<<< HEAD
             res.json(await this.sprintService.transition(mongoIdSchema.parse(req.params.sprintId), data.status, req.user.userId, data.columnId, data.templateId, 'retainPending' in data ? data.retainPending : undefined));
         } catch (error) { next(error); }
     }
@@ -38,6 +42,9 @@ export class SprintController{
         try {
             const data = carryoverSprintInputSchema.parse(req.body);
             res.json(await this.sprintService.carryOverPending(mongoIdSchema.parse(req.params.sprintId), data, req.user.userId));
+=======
+            res.json(await this.sprintService.transition(mongoIdSchema.parse(req.params.sprintId), data.status, req.user.userId, data.columnId, data.templateId));
+>>>>>>> 1209a72771acb3228d76e7bbd3a6b29e91dc51f0
         } catch (error) { next(error); }
     }
     async create(req: Request, res: Response, next: NextFunction){
